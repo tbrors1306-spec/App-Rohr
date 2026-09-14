@@ -933,7 +933,15 @@ class Visualizer:
             if part == "T-Stueck":
                 return 0.5
             if part == "Versprung":
-                vb = (n.get("vers") or {}).get("vorbau", 0.0)
+                # Der Vorbau haengt am **Bauteil**, nicht am Segment - darum
+                # zusaetzlich ueber die Zeilennummer nachsehen. Ohne das kam
+                # hier 0 heraus: das Rohr vor einem Versprung endete auf der
+                # Zeichnung am Rohrende statt an der Bogenecke, obwohl daneben
+                # das Achsmass bis zur Ecke stand. Bei DN 80 waren das 47 mm,
+                # um die Masslinie und Zahl auseinanderlagen.
+                vers = (n.get("vers")
+                        or (je_row.get(n.get("row")) or {}).get("vers") or {})
+                vb = vers.get("vorbau", 0.0)
                 return min(1.0, vb / n["len"]) if n["len"] > 0 else 0.0
             return 1.0
 
@@ -1024,7 +1032,7 @@ class Visualizer:
                 if g0 is not None:
                     gruppen.append((i0, j0, g0, j0))
 
-            ebene1 = {}                  # Gruppe -> Liste der Einzelwerte
+            ebene1 = {}                  # Gruppe -> (Einzelwerte, Aussenkanten)
             for i0, j0, g0, g1 in gruppen:
                 vz = _lauf_seite(i0, j0)
                 werte = []
