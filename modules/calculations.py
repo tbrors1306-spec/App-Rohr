@@ -1160,7 +1160,8 @@ class PipeCalculator:
             })
 
         for d in sorted(rohr_m):
-            _pos(("Rohr", d), "Rohr", "%.2f m" % (rohr_m[d] / 1000.0), d,
+            _pos(("Rohr", d), "Rohr",
+                 ("%.2f m" % (rohr_m[d] / 1000.0)).replace(".", ","), d,
                  norm="EN 10216-2")
         for (part, d), n in sorted(stueck.items()):
             _pos((part, d), part, "%d St" % n, d,

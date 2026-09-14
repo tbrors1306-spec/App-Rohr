@@ -452,6 +452,100 @@ def _spool_demo():
 _EINHEIT_TEILE = ("Rohr",)
 
 
+def _spalten_fuer(d: pd.DataFrame, alle=False):
+    """Welche Spalten diese Route in der Tabelle braucht.
+
+    Sieben Spalten passen auf einem Handy nicht nebeneinander - man wischt bei
+    jeder Zeile an Feldern vorbei, die fast immer leer sind. Seite und Winkel
+    gehoeren zum Versprung, Einheit zum Rohr, DN zur Reduzierung: also erst
+    zeigen, wenn so ein Bauteil in der Liste steht.
+    """
+    if alle:
+        return ["Bauteil", "Mass (mm)", "Einheit", "Massart", "Seite (mm)",
+                "Winkel", "Richtung", "DN"]
+    vorhanden = set(d.get("Bauteil", pd.Series(dtype="object")).dropna())
+    sp = ["Bauteil", "Mass (mm)", "Richtung"]
+    if "Einheit" in d.columns and "Rohr" in vorhanden:
+        sp.insert(2, "Einheit")
+    if "Versprung" in vorhanden:
+        sp[-1:-1] = ["Seite (mm)", "Winkel"]
+    # Der Bogenwinkel wird selten gebraucht - die allermeisten Boegen sind 90er.
+    # Darum steht die Spalte nicht dauernd im Weg, sondern kommt ueber "Alle
+    # Spalten zeigen" dazu. Sobald aber irgendwo ein Winkel eingetragen ist,
+    # bleibt sie sichtbar: sonst verschwindet der Wert aus dem Blick, obwohl er
+    # die Saegelaenge veraendert.
+    elif _hat_werte(d, "Winkel"):
+        sp.insert(-1, "Winkel")
+    if "Reduzierung" in vorhanden:
+        sp.append("DN")
+    return sp
+
+
+def _route_knoepfe(bauteile: pd.DataFrame, abzweige: pd.DataFrame):
+    """Leeren und Beispiel laden - **unter** der Zeichnung.
+
+    Oben standen sie als erste Knoepfe ueber der Tabelle, mitten im Arbeiten.
+    Und wichtiger: dort laufen sie, **bevor** die Tabelle gezeichnet ist. Der
+    Knopf sah deshalb nur den zuletzt geladenen Bestand, nicht das gerade
+    Eingetippte - bei einer frisch getippten Route hielt er sie fuer leer,
+    fragte nicht nach und warf sie weg. Hier unten liegt beides vor.
+    """
+    b1, b2 = st.columns(2)
+    if b1.button("\U0001f5d1️ Leeren", key="sp_clear", width="stretch"):
+        # Leeren wirft die ganze Route weg und laesst sich nicht rueckgaengig
+        # machen - der einzige Knopf hier, der das tut. Also nachfragen. Ist
+        # wirklich nichts da, gibt es nichts zu verlieren; dann nicht fragen.
+        leer = (bauteile.dropna(how="all").empty
+                and abzweige.dropna(how="all").empty)
+        if leer:
+            st.session_state.sp_base = _spool_leer()
+            st.session_state.sp_bbase = _branch_leer()
+            st.session_state.sp_nonce += 1
+        else:
+            st.session_state.sp_leeren_frage = True
+        st.rerun()
+    if b2.button("\U0001f4ce Beispiel laden", key="sp_demo", width="stretch"):
+        st.session_state.sp_base = _spool_demo()
+        st.session_state.sp_bbase = _branch_demo()
+        st.session_state.sp_nonce += 1
+        st.rerun()
+
+    if st.session_state.get("sp_leeren_frage"):
+        st.warning("Wirklich alles leeren? Bauteile und Abzweige sind dann "
+                   "weg - das laesst sich nicht rueckgaengig machen. "
+                   "Vorher lieber ueber **Route speichern** sichern.")
+        l1, l2 = st.columns(2)
+        if l1.button("\U0001f5d1️ Ja, leeren", key="sp_clear_ja",
+                     type="primary", width="stretch"):
+            st.session_state.sp_base = _spool_leer()
+            st.session_state.sp_bbase = _branch_leer()
+            st.session_state.sp_nonce += 1
+            st.session_state.pop("sp_leeren_frage", None)
+            st.rerun()
+        if l2.button("Abbrechen", key="sp_clear_nein", width="stretch"):
+            st.session_state.pop("sp_leeren_frage", None)
+            st.rerun()
+
+
+def _tabelle_uebernehmen():
+    """Das Getippte in den Bestand holen und die Tabelle neu aufbauen lassen.
+
+    Streamlit bildet die Kennung einer Tabelle mit `num_rows="dynamic"` unter
+    anderem aus der **Spaltenreihenfolge** (data_editor.py: die stabile
+    Kennung ueber eine Datensignatur gibt es nur bei `num_rows="fixed"`).
+    Aendert sich der Spaltensatz, ist das fuer Streamlit eine *andere*
+    Tabelle: der Editor faengt leer an, und alles, was seit dem letzten Laden
+    eingetippt wurde, ist weg - ohne Meldung.
+
+    Genau das ist passiert, wenn man "Alle Spalten zeigen" umgelegt hat.
+    Darum vor jedem Spaltenwechsel hier durch: erst sichern, dann umbauen.
+    """
+    d = st.session_state.get("sp_aktuell")
+    if d is not None:
+        st.session_state.sp_base = d.copy()
+    st.session_state.sp_nonce = st.session_state.get("sp_nonce", 0) + 1
+
+
 def _hat_werte(d: pd.DataFrame, spalte):
     """Steht in dieser Spalte ueberhaupt etwas? Danach entscheidet sich, ob
     sie in der Tabelle eingeblendet wird - eine leere Spalte kostet auf dem
@@ -762,73 +856,11 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
             st.session_state.pop("sp_wieder", None)
             st.rerun()
 
-    b1, b2 = st.columns(2)
-    # Leeren wirft die ganze Route weg und laesst sich nicht rueckgaengig
-    # machen - der einzige Knopf hier, der das tut. Also einmal nachfragen.
-    # Ist die Tabelle schon leer, gibt es nichts zu verlieren; dann nicht.
-    if b1.button("\U0001f5d1\ufe0f Leeren", key="sp_clear", width="stretch"):
-        if st.session_state.sp_base.dropna(how="all").empty:
-            st.session_state.sp_bbase = _branch_leer()
-            st.session_state.sp_nonce += 1
-        else:
-            st.session_state.sp_leeren_frage = True
-        st.rerun()
-    if b2.button("\U0001f4ce Beispiel laden", key="sp_demo", width="stretch"):
-        st.session_state.sp_base = _spool_demo()
-        st.session_state.sp_bbase = _branch_demo()
-        st.session_state.sp_nonce += 1
-        st.rerun()
-
-    if st.session_state.get("sp_leeren_frage"):
-        st.warning("Wirklich alles leeren? Bauteile und Abzweige sind dann "
-                   "weg - das laesst sich nicht rueckgaengig machen. "
-                   "Vorher lieber ueber **Route speichern** sichern.")
-        l1, l2 = st.columns(2)
-        if l1.button("\U0001f5d1\ufe0f Ja, leeren", key="sp_clear_ja",
-                     type="primary", width="stretch"):
-            st.session_state.sp_base = _spool_leer()
-            st.session_state.sp_bbase = _branch_leer()
-            st.session_state.sp_nonce += 1
-            st.session_state.pop("sp_leeren_frage", None)
-            st.rerun()
-        if l2.button("Abbrechen", key="sp_clear_nein", width="stretch"):
-            st.session_state.pop("sp_leeren_frage", None)
-            st.rerun()
-
     nonce = st.session_state.sp_nonce
-    # Nur die Spalten zeigen, die diese Route auch braucht. Sieben Spalten
-    # passen auf einem Handy nicht nebeneinander - man wischt bei jeder Zeile
-    # an Feldern vorbei, die fast immer leer sind. Seite und Winkel gehoeren
-    # zum Versprung, DN zur Reduzierung: also erst zeigen, wenn so ein Bauteil
-    # in der Liste steht. Die Massart bleibt normalerweise leer und kommt nur
-    # ueber den Schalter dazu.
-    vorhanden = set(st.session_state.sp_base.get(
-        "Bauteil", pd.Series(dtype="object")).dropna())
-    spalten = ["Bauteil", "Mass (mm)", "Richtung"]
-    # Die Einheit erscheint erst, wenn ueberhaupt ein Rohr in der Liste steht -
-    # dieselbe Regel wie bei den Versprung-Spalten. Ohne Rohr gibt es nichts,
-    # was man in Metern angeben wuerde, und die Tabelle bleibt schmal.
-    hat_einheit = ("Einheit" in st.session_state.sp_base.columns
-                   and "Rohr" in vorhanden)
-    if hat_einheit:
-        spalten.insert(2, "Einheit")
-    if "Versprung" in vorhanden:
-        spalten[-1:-1] = ["Seite (mm)", "Winkel"]
-    # Der Bogenwinkel wird selten gebraucht - die allermeisten Boegen sind 90er.
-    # Darum steht die Spalte nicht dauernd im Weg, sondern kommt ueber "Alle
-    # Spalten zeigen" dazu. Sobald aber irgendwo ein Winkel eingetragen ist,
-    # bleibt sie sichtbar: sonst verschwindet der Wert aus dem Blick, obwohl er
-    # die Saegelaenge veraendert.
-    elif _hat_werte(st.session_state.sp_base, "Winkel"):
-        spalten.insert(-1, "Winkel")
-    if "Reduzierung" in vorhanden:
-        spalten.append("DN")
-    if st.session_state.get("sp_alle_spalten"):
-        spalten = ["Bauteil", "Mass (mm)", "Einheit", "Massart", "Seite (mm)",
-                   "Winkel", "Richtung", "DN"]
-        hat_einheit = True
+    spalten = _spalten_fuer(st.session_state.sp_base,
+                            st.session_state.get("sp_alle_spalten"))
     # Steht die Einheit daneben, waere "Mass (mm)" in der Ueberschrift gelogen.
-    mass_titel = "Mass" if hat_einheit else "Mass (mm)"
+    mass_titel = "Mass" if "Einheit" in spalten else "Mass (mm)"
 
     edited = st.data_editor(
         st.session_state.sp_base, num_rows="dynamic", width="stretch",
@@ -889,12 +921,26 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
                 "DN (nur Reduzierung)", min_value=10, step=5, format="%d"),
         },
     )
+    # Was gerade in der Tabelle steht - auch das, was noch nirgends gesichert
+    # ist. Daran haengen der Leeren-Knopf weiter unten und der Spaltensatz.
+    st.session_state.sp_aktuell = edited
+
     st.toggle("Alle Spalten zeigen", key="sp_alle_spalten",
+              on_change=_tabelle_uebernehmen,
               help="Blendet auch Massart, Seite, Winkel und DN ein - die "
                    "braucht man nur beim Versprung, bei der Reduzierung oder "
                    "wenn man schon die fertige Saegelaenge hat. Steht ein "
                    "Versprung oder eine Reduzierung in der Liste, erscheinen "
                    "die passenden Spalten von selbst.")
+
+    # Braucht die Route inzwischen andere Spalten - weil gerade ein Rohr, ein
+    # Versprung oder eine Reduzierung dazugekommen ist? Dann die Tabelle einmal
+    # neu aufbauen und vorher das Getippte sichern. Ohne das Sichern waeren die
+    # Zeilen weg, siehe _tabelle_uebernehmen.
+    if _spalten_fuer(edited, st.session_state.get("sp_alle_spalten")) != spalten:
+        _tabelle_uebernehmen()
+        st.rerun()
+
     # bewusst NICHT zurueckschreiben - der Rechner bekommt eine Kopie
     parts, einheit_hinweise = _parts_in_mm(edited)
     for h in einheit_hinweise:
@@ -1005,6 +1051,7 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
                           werkstoff=werkstoff.strip() or "-", schedule=schedule)
     if "error" in sp:
         st.info(sp["error"])
+        _route_knoepfe(edited, bedited)
         return
 
     for w in sp["warnings"]:
@@ -1039,12 +1086,15 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
                             "Weiterzeichnen brauchbar.")
     fig = Visualizer.plot_spool(
         sp,
-        "DN %d - Rohr %.2f m - %d Naehte - %d Flanschverbindungen"
-        % (dn_start, sp["total_axis"] / 1000.0, sp["naehte"],
-           sp["flanschverbindungen"]),
+        # Komma wie an der Masslinie und in der Stueckliste
+        ("DN %d - Rohr %.2f m - %d Naehte - %d Flanschverbindungen"
+         % (dn_start, sp["total_axis"] / 1000.0, sp["naehte"],
+            sp["flanschverbindungen"])).replace(".", ","),
         massstab=massstab, naht_nr=True, ballons=True, modus=modus,
         masse=not ohne_masse, raster=raster)
     st.pyplot(fig, width="stretch")
+
+    _route_knoepfe(edited, bedited)
 
     st.markdown("**Feldzettel A3** - Skizze, Listen, Legende und Titelblock auf "
                 "einem Blatt zum Ausdrucken und Mitnehmen.")

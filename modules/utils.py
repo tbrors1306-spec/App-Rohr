@@ -1554,7 +1554,8 @@ class Visualizer:
             ("Auslegungsdruck", kopf.get("druck", "")),
             ("Auslegungstemperatur", kopf.get("temp", "")),
             ("Isolierung", kopf.get("isol", "")),
-            ("Rohr gesamt", "%.2f m" % (spool.get("total_axis", 0) / 1000.0)),
+            ("Rohr gesamt",
+             ("%.2f m" % (spool.get("total_axis", 0) / 1000.0)).replace(".", ",")),
             ("Naehte / Flansche", "%d / %d" % (spool.get("naehte", 0),
                                                spool.get("flanschverbindungen", 0))),
             ("Baustellennaehte", "%d" % sum(1 for n in spool.get("nahtliste", [])

@@ -1048,7 +1048,9 @@ class TestZeichnung(unittest.TestCase):
                       "dn": 80, "druck": "16 bar"})
         texte = [t.get_text() for a in fig.axes for t in a.texts]
         self.assertIn("ISO-1001", texte)
-        self.assertIn("%.2f m" % (sp["total_axis"] / 1000.0), texte)
+        # Komma, nicht Punkt - wie an der Masslinie und in der Stueckliste.
+        self.assertIn(("%.2f m" % (sp["total_axis"] / 1000.0)).replace(".", ","),
+                      texte)
         self.assertIn("%d / %d" % (sp["naehte"], sp["flanschverbindungen"]), texte)
         feld = sum(1 for n in sp["nahtliste"] if n["feld"])
         self.assertIn(str(feld), texte)
