@@ -2,8 +2,11 @@
 
 `render_tool_help` ist frueher bei einem unbekannten Schluessel still
 ausgestiegen. Deshalb ist lange nicht aufgefallen, dass drei Werkzeuge
-(Trigonometrie, Kreisteiler, Fallnaht) gar keinen Text hatten: der Aufruf
-stand da, es erschien nur nichts. Dieser Test faengt genau das ab.
+(Trigonometrie, Kreisteiler und die inzwischen entfernte Fallnaht-Seite)
+gar keinen Text hatten: der Aufruf stand da, es erschien nur nichts.
+Dieser Test faengt genau das ab - und ebenso den umgekehrten Fall, der
+beim Entfernen der Fallnaht-Seite eintrat: eine Erklaerung, zu der es
+kein Werkzeug mehr gibt.
 """
 import io
 import re

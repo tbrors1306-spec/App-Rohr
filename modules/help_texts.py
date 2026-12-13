@@ -504,27 +504,6 @@ HELP = {
             "auf einer Platte."
         ),
     },
-    # --------------------------------------------------------- Fallnaht ----
-    "fallnaht": {
-        "title": "Fallnaht (Stovepipe)",
-        "what": (
-            "Kein Rechner, sondern ein Nachschlagemodul zum fallenden "
-            "Elektrodenschweissen mit zellulose-umhuellten Elektroden "
-            "(E xx10, zum Beispiel CEL 70). Zeigt Nahtvorbereitung, "
-            "Elektrodenhaltung, Strom und Lagenaufbau, Vorwaermen und die "
-            "typischen Fehler samt RT-Bild - mit Zeichnungen, die sich an "
-            "deine eingestellten Masse anpassen."
-        ),
-        "fields": {
-            "Oeffnungswinkel / Steg / Wurzelspalt / Kantenversatz / Wandstaerke": "Stellst du die Fuge ein, zeichnet die App sie und sagt, was jeder Wert bewirkt.",
-            "Uhrposition": "Wo am Rohrumfang du gerade bist - danach richten sich Elektrodenwinkel und Stromstaerke.",
-        },
-        "result": (
-            "Alles Richtwerte fuer den ersten Ansatz. **Verbindlich ist immer "
-            "die freigegebene WPS**, dann die Norm (API 1104 / EN ISO) und die "
-            "Projektspezifikation - nicht dieses Modul."
-        ),
-    },
 }
 
 

@@ -31,7 +31,6 @@ from modules.optimization import CuttingOptimizer, CutRequest
 from modules.ui import init_app_state
 from modules.help_texts import render_tool_help
 from modules.piktogramme import kachel_png
-from modules import welding_ref as wr
 
 # --------------------------------------------------------------------
 # Unterhalb dieser Grenze gibt es am Rohr keinen Unterschied.
@@ -1685,145 +1684,6 @@ def render_field_calc(calc: PipeCalculator, df: pd.DataFrame):
                 st.dataframe(pd.DataFrame(res['points']), hide_index=True, width="stretch", height=260)
 
 
-def render_downhill_school(calc: PipeCalculator, df: pd.DataFrame):
-    st.markdown('<div class="machine-header-saw">🎓 FALLNAHT (STOVEPIPE) – CELLULOSE</div>',
-                unsafe_allow_html=True)
-    render_tool_help("fallnaht")
-    st.caption("Lern- und Nachschlagemodul für das fallende Elektrodenschweißen mit "
-               "zellulose-umhüllten Elektroden (E xx10, Handelsname z. B. CEL 70). "
-               "Alle Werte sind Richtwerte – die freigegebene WPS hat Vorrang.")
-
-    t_over, t_joint, t_angle, t_amp, t_pre, t_def = st.tabs(
-        ["① Überblick", "② Nahtvorbereitung", "③ Elektrodenhaltung", "④ Strom & Lagen",
-         "⑤ Vorwärmen", "⑥ Fehler & RT-Auswertung"]
-    )
-
-    with t_over:
-        st.markdown(wr.CEL_OVERVIEW)
-        with st.expander("🔋 Elektroden-Handling & Lagerung (wichtig bei Cellulose!)", expanded=False):
-            st.markdown(wr.CEL_STORAGE)
-        with st.expander("⚠️ Sicherheit im Feld", expanded=False):
-            st.markdown(wr.CEL_SAFETY)
-
-    with t_joint:
-        st.markdown("Stelle die Fugenmaße ein – die Zeichnung und die Wirkung passen sich an.")
-        c_in, c_out = st.columns([1, 1.3])
-        with c_in:
-            with st.container(border=True):
-                inc = st.slider("Öffnungswinkel gesamt (°)", 40, 80, 60, 1, key="dh_inc")
-                land = st.slider("Steg / Land (mm)", 0.0, 3.0, 1.6, 0.1, key="dh_land")
-                gap = st.slider("Wurzelspalt / Gap (mm)", 0.0, 4.0, 1.6, 0.1, key="dh_gap")
-                hilo = st.slider("Kantenversatz Hi-Lo (mm)", 0.0, 4.0, 0.0, 0.1, key="dh_hilo")
-                wt = st.slider("Wandstärke (mm)", 3.0, 20.0, 8.0, 0.5, key="dh_wt")
-        with c_out:
-            st.pyplot(Visualizer.plot_joint_prep(inc, land, gap, hilo, wt),
-                      width="stretch")
-        st.divider()
-        st.markdown("**Richtwerte und wofür jeder Wert da ist:**")
-        rows = [{"Maß": k, "Richtwert": v[0], "Wirkung / Hinweis": v[1]}
-                for k, v in wr.CEL_JOINT.items()]
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-        st.caption("API 1104 heißt bei Rohrleitungsschweißern nicht umsonst "
-                   "\"the sixteenth-inch code\" – fast jedes Maß ist 1/16\" = 1,6 mm.")
-
-    with t_angle:
-        st.markdown("Stelle die Winkel ein – das Bild zeigt, **wie die Elektrode gehalten wird**. "
-                    "Der grüne Sektor ist der Richtwertbereich für die gewählte Uhrposition.")
-        cc1, cc2, cc3 = st.columns(3)
-        pos = cc1.selectbox("Uhrposition", list(wr.DRAG_BANDS.keys()), key="dh_pos")
-        drag = cc2.slider("Schleppwinkel (°)", 0, 45, 12, 1, key="dh_drag",
-                          help="Neigung der Elektrode entgegen der Laufrichtung (Seitenansicht).")
-        work = cc3.slider("Arbeitswinkel-Neigung (°)", 0, 25, 6, 1, key="dh_work",
-                          help="Kippen aus der Winkelhalbierenden der Fuge zur bereits "
-                               "geschweißten Seite (Schnittansicht).")
-        lo, hi = wr.DRAG_BANDS[pos]
-        st.pyplot(Visualizer.plot_electrode_angles(drag, work, lo, hi), width="stretch")
-
-        if drag < lo:
-            st.warning(f"⚠️ Schleppwinkel **zu flach** ({drag}°). Richtwert für {pos}: "
-                       f"{lo}–{hi}°. Zu flach → Schlacke läuft vor dem Lichtbogen her → "
-                       f"Schlackeneinschlüsse.")
-        elif drag > hi:
-            st.warning(f"⚠️ Schleppwinkel **zu steil** ({drag}°). Richtwert für {pos}: "
-                       f"{lo}–{hi}°. Zu steil → der Lichtbogen gräbt → Wurzelkerbe / Durchbrand.")
-        else:
-            st.success(f"✅ Schleppwinkel im Richtwert ({lo}–{hi}° für {pos}).")
-
-        if work <= 12:
-            st.info(wr.WORK_ANGLE_NOTE)
-        else:
-            st.warning(f"⚠️ Arbeitswinkel-Neigung {work}° ist groß – nur in 3–6 Uhr 5–10° "
-                       f"zur kalten Seite kippen, sonst mittig führen.")
-        st.divider()
-        for k, v in wr.CEL_ANGLES.items():
-            st.markdown(f"**{k}**  \n{v}")
-
-        st.divider()
-        st.markdown("#### 🖊️ Führungstechnik / Raupenform")
-        st.pyplot(Visualizer.plot_travel_patterns(), width="stretch")
-        st.markdown("**Je Lage:**")
-        st.dataframe(pd.DataFrame(wr.CEL_TRAVEL), hide_index=True, width="stretch")
-        st.markdown("**Je Uhrposition (fallend 12 → 6):**")
-        for k, v in wr.CEL_CLOCK_TECHNIQUE.items():
-            st.markdown(f"- **{k}** – {v}")
-        with st.expander("Muster-Glossar", expanded=False):
-            for k, v in wr.CEL_PATTERN_GLOSSARY.items():
-                st.markdown(f"- **{k}** – {v}")
-
-    with t_amp:
-        st.markdown("**Strom-Richtwerte (Gleichstrom)** – Wurzel DC−, Heiß-/Füll-/Decklage DC+ "
-                    "bei den Pipeline-Grades (FOX CEL 70/75/80/90); klassisches E 6010 durchgehend DC+")
-        st.dataframe(pd.DataFrame(wr.CEL_AMPERAGE), hide_index=True, width="stretch")
-        st.info(wr.CEL_AMPERAGE_NOTE)
-        st.divider()
-        st.markdown("**Lagenaufbau**")
-        c_in, c_out = st.columns([1.2, 1])
-        with c_in:
-            for p in wr.CEL_PASSES:
-                with st.container(border=True):
-                    st.markdown(
-                        f"**{p['Lage']}**  ·  Elektrode {p['Elektrode']}  ·  Strom: {p['Strom']}\n\n"
-                        f"*Technik:* {p['Technik']}\n\n*Zweck:* {p['Zweck']}"
-                    )
-        with c_out:
-            nf = st.slider("Fülllagen für die Skizze", 0, 6, 1, 1, key="dh_nfill")
-            wt2 = st.slider("Wandstärke (mm)", 3.0, 20.0, 8.0, 0.5, key="dh_wt2")
-            st.pyplot(Visualizer.plot_bead_sequence(wt2, nf), width="stretch")
-        st.caption(wr.CEL_PASS_COUNT)
-
-        st.divider()
-        with st.expander("🔑 Wurzelstrom nach Spaltweite + Keyhole steuern", expanded=False):
-            st.dataframe(pd.DataFrame(wr.CEL_CURRENT_GAP), hide_index=True, width="stretch")
-            st.info(wr.CEL_CURRENT_GAP_NOTE)
-            st.markdown("**Keyhole lesen:**")
-            for k, v in wr.CEL_KEYHOLE.items():
-                st.markdown(f"- **{k}** – {v}")
-
-        with st.expander("⏱️ Zeitfenster Wurzel → Heißlage → Fülllage", expanded=False):
-            st.warning(wr.CEL_HOTPASS_TIMING)
-
-        with st.expander("🌦️ Wetter & Umgebung", expanded=False):
-            st.markdown(wr.CEL_WEATHER)
-
-    with t_pre:
-        st.markdown("**Vorwärm-Richtwerte** (rundum, vor dem Heften; reale Bauteiltemperatur zählt)")
-        st.dataframe(pd.DataFrame(wr.CEL_PREHEAT), hide_index=True, width="stretch")
-        st.warning(wr.CEL_INTERPASS_NOTE)
-        st.caption("Für unlegierten Baustahl (P235GH) reicht meist die untere Zeile. "
-                   "Genauer: über Kohlenstoffäquivalent, Wandstärke und Streckenenergie "
-                   "nach EN 1011-2 bzw. WPS.")
-
-    with t_def:
-        st.markdown("**A – Typische Fehler beim Fallnaht-Schweißen: Ursache und Abhilfe**")
-        st.dataframe(pd.DataFrame(wr.CEL_DEFECTS), hide_index=True, width="stretch",
-                     height=320)
-        st.divider()
-        st.markdown("**B – Offizielle Benennung nach ISO 6520-1 (für RT-/Röntgen-Protokolle)**")
-        st.dataframe(pd.DataFrame(wr.RT_DEFECTS), hide_index=True, width="stretch",
-                     height=420)
-        st.info(wr.RT_NOTE)
-
-
 # Die Geometrie-Seite als Bildergitter statt als Reiterleiste.
 #
 # Warum: neun Reiter sind auf dem Handy breiter als der Bildschirm - man
@@ -2654,7 +2514,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
 
 
 ALL_TABS = ["🪚 Smarte Säge", "🧭 Rohrfolge-Skizze", "📐 Geometrie", "🧮 Rechner",
-            "🎓 Fallnaht", "📚 Smart Data"]
+            "📚 Smart Data"]
 
 
 def main():
@@ -2759,8 +2619,6 @@ def main():
         render_geometry_tools(calc, df_pipe)
     elif st.session_state.active_tab == "🧮 Rechner":
         render_field_calc(calc, df_pipe)
-    elif st.session_state.active_tab == "🎓 Fallnaht":
-        render_downhill_school(calc, df_pipe)
     elif st.session_state.active_tab == "📚 Smart Data":
         render_tab_handbook(calc, dn, pn)
 
