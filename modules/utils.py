@@ -100,23 +100,86 @@ class Visualizer:
         return fig
 
     @staticmethod
-    def plot_2d_offset(run: float, offset: float):
-        fig, ax = plt.subplots(figsize=(6, 2.5))
-        x = [0, run, run*1.5] 
-        y = [0, offset, offset]
-        ax.plot([0, run], [0, offset], color='#dc2626', linewidth=3, label='Rohrachse') 
-        ax.plot([run, run*1.5], [offset, offset], color='black', linewidth=3) 
-        ax.plot([-50, 0], [0, 0], color='black', linewidth=3) 
-        ax.plot([0, run], [0, 0], linestyle='--', color='gray', alpha=0.7) 
-        ax.plot([run, run], [0, offset], linestyle='--', color='gray', alpha=0.7) 
-        ax.text(run/2, -offset*0.1 if offset!=0 else -10, f"Länge: {run:.0f}", ha='center', color='blue')
-        ax.text(run + (run*0.05), offset/2, f"H: {offset:.0f}", va='center', color='blue')
-        ax.set_aspect('equal')
-        ax.axis('off')
+    def plot_2d_offset(run: float, offset: float, rohrweg=None,
+                       winkel=None, hoch="Versatz"):
+        """Der Versprung flach von der Seite - so, wie man ihn aufs
+        Blatt zeichnet.
+
+        Vorher stand hier nur ein rotes Schraegstueck mit zwei duerren
+        Beschriftungen ("Laenge:", "H:"). Jetzt ist es eine Skizze mit
+        Massliniern: Lauf unten, Versatz rechts, Rohrweg am Schraegen,
+        Winkel in der Ecke. Alles in Millimeter ohne Nachkomma - auf
+        der Trasse liest man keine Zehntel von einer Skizze ab.
+        """
+        run = float(run)
+        offset = float(offset)
+        lang = max(abs(run), abs(offset), 1.0)
+        vor = lang * 0.28                      # Rohr vor und hinter dem Knick
+
+        fig, ax = plt.subplots(figsize=(6.4, 3.4))
+        stahl, marke, hilf = "#334155", "#dc2626", "#94a3b8"
+
+        # Die Rohrachse: gerade rein, schraeg, gerade raus.
+        ax.plot([-vor, 0], [0, 0], color=stahl, lw=4,
+                solid_capstyle="round")
+        ax.plot([0, run], [0, offset], color=marke, lw=4,
+                solid_capstyle="round")
+        ax.plot([run, run + vor], [offset, offset], color=stahl, lw=4,
+                solid_capstyle="round")
+
+        # Hilfslinien fuer das rechtwinklige Dreieck
+        ax.plot([0, run], [0, 0], ls=(0, (6, 4)), color=hilf, lw=1.2)
+        ax.plot([run, run], [0, offset], ls=(0, (6, 4)), color=hilf, lw=1.2)
+
+        def mass(a, b, txt, ab, farbe="#1d4ed8", dreh=0):
+            """Masslinie mit zwei Pfeilen, um `ab` versetzt."""
+            a, b = np.array(a, float), np.array(b, float)
+            d = b - a
+            n = np.array([-d[1], d[0]])
+            n = n / (np.linalg.norm(n) or 1.0) * ab
+            ax.annotate("", a + n, b + n,
+                        arrowprops=dict(arrowstyle="<|-|>", color=farbe,
+                                        lw=1.4, shrinkA=0, shrinkB=0))
+            m = (a + b) / 2 + n
+            ax.text(m[0], m[1], txt, color=farbe, fontsize=10,
+                    fontweight="bold", ha="center", va="center",
+                    rotation=dreh, rotation_mode="anchor",
+                    bbox=dict(boxstyle="round,pad=0.25", fc="white",
+                              ec="none", alpha=0.95))
+
+        weit = lang * 0.13
+        mass((0, 0), (run, 0), "Lauf %.0f mm" % abs(run), -weit)
+        mass((run, 0), (run, offset), "%s %.0f mm" % (hoch, abs(offset)),
+             -weit)
+        if rohrweg:
+            gr = math.degrees(math.atan2(offset, run)) if run else 90.0
+            mass((0, 0), (run, offset), "Rohrweg %.0f mm" % rohrweg,
+                 weit * 0.95, farbe=marke, dreh=gr)
+
+        # Winkel in der Ecke - der Bogen, den du bestellen musst.
+        if winkel:
+            r = lang * 0.19
+            t = np.linspace(0.0, math.radians(float(winkel)), 50)
+            ax.plot(r * np.cos(t), r * np.sin(t), color=marke, lw=1.6)
+            m = math.radians(float(winkel)) / 2.0
+            ax.text((r + lang * 0.13) * math.cos(m),
+                    (r + lang * 0.13) * math.sin(m),
+                    "%.1f\u00b0" % float(winkel), color=marke, fontsize=12,
+                    fontweight="bold", ha="center", va="center")
+
+        # Bildrand von Hand setzen. Der automatische richtet sich nur
+        # nach dem Rohr - die Masslinien liegen weiter aussen und
+        # wurden abgeschnitten: beim flachen Versprung stand "Lauf
+        # 1386 mm" ohne Pfeil darueber da.
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_xlim(-vor - weit * 1.3, run + vor + weit * 3.4)
+        ax.set_ylim(min(0, offset) - weit * 2.0,
+                    max(0, offset) + weit * 1.8)
+        ax.axis("off")
         plt.tight_layout()
         plt.close(fig)
         return fig
-    @staticmethod
+
     def plot_bend_cut(radius, od, ausgang_grad, ziel_grad, masse):
         """Anreissbild fuer einen Bogen, der gekuerzt wird.
 
@@ -411,108 +474,86 @@ class Visualizer:
 
     @staticmethod
     def plot_rolling_offset_interactive(roll, set_val, run_length):
-        """Drehbare 3D-Ansicht (Plotly): Seite, Lauf, Hoehe als Wuerfel.
+        """Der Versprung im Raum, mit dem Finger drehbar (Plotly).
 
-        Hatte frueher noch einen Parameter `dn`, der nirgends benutzt
-        wurde - eine Falle fuer jeden, der die Funktion spaeter aufruft
-        und denkt, die Nennweite wuerde etwas bewirken.
+        **Massstabstreu.** Vorher stand hier aspectmode="cube" und auf
+        allen drei Achsen derselbe Bereich - Seite 300, Lauf 500 und
+        Hoehe 400 wurden also gleich lang gezeichnet. Die Form im Bild
+        hatte mit dem echten Versprung nichts zu tun. Jetzt steht da
+        aspectmode="data": was laenger ist, ist auch laenger.
+
+        Ausserdem: deutsch statt "3D Rolling Offset", Legende raus
+        (die Masse stehen an den Linien), und 380 statt 600 Pixel hoch,
+        damit auf dem Handy noch etwas anderes auf den Schirm passt.
         """
         if not PLOTLY_AVAILABLE:
             return None
-            
-        # Coordinates
-        # Start: (0, 0, 0)
-        # End: (Roll, Run, Set)
-        
-        # Calculate travel length for title
-        travel = (roll**2 + set_val**2 + run_length**2)**0.5
-        
+
+        roll, set_val = float(roll), float(set_val)
+        run_length = float(run_length)
+        weg = (roll ** 2 + set_val ** 2 + run_length ** 2) ** 0.5
+        stahl, marke, hilf = "#334155", "#dc2626", "#64748b"
         fig = go.Figure()
-        
-        # 1. The Pipe (Diagonal Travel) - Red Thick Line
+
+        # Die drei Teilmasse als Treppe: erst zur Seite, dann nach
+        # vorn, dann hoch. So misst man es auch am Bau.
+        ecken = [(0, 0, 0), (roll, 0, 0), (roll, run_length, 0),
+                 (roll, run_length, set_val)]
+        fig.add_trace(go.Scatter3d(
+            x=[p[0] for p in ecken], y=[p[1] for p in ecken],
+            z=[p[2] for p in ecken], mode="lines",
+            line=dict(color=hilf, width=5), showlegend=False,
+            hoverinfo="skip"))
+
+        # Beschriftung in der Mitte jedes Teilstuecks
+        beschr = []
+        for a, b, txt in ((ecken[0], ecken[1], "Seite %.0f" % abs(roll)),
+                          (ecken[1], ecken[2], "Lauf %.0f" % run_length),
+                          (ecken[2], ecken[3], "H\u00f6he %.0f" % abs(set_val))):
+            if abs(sum(b) - sum(a)) < 1e-9:
+                continue                      # Teilmass ist null
+            beschr.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2,
+                           (a[2] + b[2]) / 2, txt))
+        if beschr:
+            fig.add_trace(go.Scatter3d(
+                x=[p[0] for p in beschr], y=[p[1] for p in beschr],
+                z=[p[2] for p in beschr], mode="text",
+                text=[p[3] for p in beschr], textposition="top center",
+                textfont=dict(size=12, color=hilf), showlegend=False,
+                hoverinfo="skip"))
+
+        # Das Rohr selbst
         fig.add_trace(go.Scatter3d(
             x=[0, roll], y=[0, run_length], z=[0, set_val],
-            mode='lines+markers',
-            line=dict(color='#dc2626', width=10),
-            marker=dict(size=8, color='red'),
-            name='Rohrweg (Hypotenuse)',
-            hovertemplate='<b>Rohrweg</b><br>Länge: %{text:.1f}mm<extra></extra>',
-            text=[0, travel]
-        ))
-        
-        # 2. Wireframe Box (Dimensions)
-        # Path: Origin -> Roll -> Run -> Set
-        
-        # Roll Component (X)
-        fig.add_trace(go.Scatter3d(
-            x=[0, roll], y=[0, 0], z=[0, 0],
-            mode='lines+text',
-            line=dict(color='blue', width=4, dash='solid'),
-            text=['', f'Roll: {roll}mm'],
-            textposition='top center',
-            name='Roll (Seite)'
-        ))
-        
-        # Run Component (Y)
-        fig.add_trace(go.Scatter3d(
-            x=[roll, roll], y=[0, run_length], z=[0, 0],
-            mode='lines+text',
-            line=dict(color='gray', width=4, dash='solid'),
-            text=['', f'Run: {run_length:.1f}mm'],
-            textposition='middle right',
-            name='Run (Länge)'
-        ))
-        
-        # Set Component (Z)
-        fig.add_trace(go.Scatter3d(
-            x=[roll, roll], y=[run_length, run_length], z=[0, set_val],
-            mode='lines+text',
-            line=dict(color='green', width=4, dash='solid'),
-            text=['', f'Set: {set_val}mm'],
-            textposition='middle left',
-            name='Set (Höhe)'
-        ))
-        
-        # Helper lines to complete the box
-        # Vertical drop from end point to ground
-        fig.add_trace(go.Scatter3d(
-            x=[roll, roll], y=[run_length, run_length], z=[0, set_val],
-            mode='lines',
-            line=dict(color='lightgray', width=2, dash='dot'),
+            mode="lines+markers",
+            line=dict(color=marke, width=12),
+            marker=dict(size=7, color=stahl),
             showlegend=False,
-            hoverinfo='skip'
-        ))
-        # Line from Roll end to projected end on ground
+            hovertemplate="Rohrweg %.0f mm<extra></extra>" % weg))
         fig.add_trace(go.Scatter3d(
-            x=[roll, roll], y=[0, run_length], z=[set_val, set_val],
-            mode='lines',
-            line=dict(color='lightgray', width=2, dash='dot'),
-            showlegend=False,
-            hoverinfo='skip'
-        ))
-        
-        # Add floor grid
-        max_dim = max(roll, run_length, set_val, 100) * 1.2
-        
-        fig.update_layout(
-            title=dict(
-                text=f'<b>3D Rolling Offset</b><br><sub>Travel: {travel:.1f}mm</sub>',
-                x=0.5,
-                xanchor='center'
-            ),
-            scene=dict(
-                xaxis=dict(title='<b>Roll (Seite)</b>', range=[-10, max_dim]),
-                yaxis=dict(title='<b>Run (Länge)</b>', range=[-10, max_dim]),
-                zaxis=dict(title='<b>Set (Höhe)</b>', range=[-10, max_dim]),
-                aspectmode='cube',
-                camera=dict(eye=dict(x=1.6, y=1.6, z=1.2))
-            ),
-            margin=dict(l=0, r=0, b=0, t=50),
-            height=600,
-            showlegend=True,
-            legend=dict(x=0.7, y=0.1)
-        )
+            x=[roll / 2], y=[run_length / 2], z=[set_val / 2], mode="text",
+            text=["Rohrweg %.0f" % weg], textposition="bottom center",
+            textfont=dict(size=13, color=marke), showlegend=False,
+            hoverinfo="skip"))
 
+        # `title` gehoert **nicht** in die gemeinsamen Einstellungen:
+        # es wird unten je Achse einzeln gesetzt, und dann bekommt
+        # dict() denselben Namen zweimal.
+        achse = dict(showbackground=True, backgroundcolor="#f8fafc",
+                     gridcolor="#e2e8f0", zerolinecolor="#cbd5e1")
+
+        def _titel(txt):
+            return dict(text=txt, font=dict(size=11))
+
+        fig.update_layout(
+            scene=dict(
+                xaxis=dict(title=_titel("Seite (mm)"), **achse),
+                yaxis=dict(title=_titel("Lauf (mm)"), **achse),
+                zaxis=dict(title=_titel("H\u00f6he (mm)"), **achse),
+                aspectmode="data",
+                camera=dict(eye=dict(x=1.5, y=-1.7, z=0.9))),
+            margin=dict(l=0, r=0, b=0, t=0),
+            height=380, showlegend=False)
         return fig
 
     # ------------------------------------------------ Fallnaht / Stovepipe ---

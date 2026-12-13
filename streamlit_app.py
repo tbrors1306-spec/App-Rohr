@@ -1777,6 +1777,33 @@ def _geo_fall_setzen(key):
             pass
 
 
+def _versprung_ansicht(key, seite, hoehe, lauf, rohrweg=None, winkel=None):
+    """Unter dem Ergebnis: derselbe Versprung flach **oder** im Raum.
+
+    Flach ist die Vorgabe - das ist die Skizze, die man aufs Blatt
+    macht und am Rohr nachmisst. Im Raum sieht man, wohin es zusaetzlich
+    seitlich geht; das ist zum Begreifen gut, zum Abmessen nicht.
+
+    Vorher hatte jedes Werkzeug nur eine der beiden Ansichten, und
+    welche, war Zufall: das Passstueck nur flach, die verdrehte Etage
+    nur im Raum.
+    """
+    wahl = st.radio("Ansicht", ["\U0001F4D0 2D-Skizze", "\U0001F9CA 3D im Raum"],
+                    horizontal=True, key=key, label_visibility="collapsed")
+    if wahl.endswith("3D im Raum"):
+        fig = (Visualizer.plot_rolling_offset_interactive(seite, hoehe, lauf)
+               if PLOTLY_AVAILABLE else None)
+        if fig is not None:
+            st.plotly_chart(fig, width="stretch")
+            st.caption("Mit dem Finger drehen. Massstabstreu \u2013 was l\u00e4nger "
+                       "ist, ist auch l\u00e4nger gezeichnet.")
+            return
+        st.caption("3D ist hier nicht verf\u00fcgbar \u2013 daf\u00fcr die flache Skizze.")
+    st.pyplot(Visualizer.plot_2d_offset(
+        lauf, math.hypot(float(seite), float(hoehe)),
+        rohrweg=rohrweg, winkel=winkel), width="stretch")
+
+
 def _geo_kachelgitter():
     """Uebersicht zeigen - oder den gewaehlten Fall zurueckgeben.
 
@@ -1917,12 +1944,10 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                     st.session_state.transfer_cut_length = res['cut_length']
                     st.rerun()
 
-                if PLOTLY_AVAILABLE:
-                    st.markdown("### 🧊 3D Vorschau")
-                    fig = Visualizer.plot_rolling_offset_interactive(
-                        res['roll_val'], res['set_val'], res['run_length'])
-                    if fig:
-                        st.plotly_chart(fig, width="stretch")
+                _versprung_ansicht("roll_ansicht", res['roll_val'],
+                                   res['set_val'], res['run_length'],
+                                   rohrweg=res['travel_center'],
+                                   winkel=res['angle'])
 
 
     if fall == "bogen":
@@ -2261,34 +2286,13 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                                        "(verbleibende Länge negativ). Steileren Bogenwinkel wählen "
                                        "oder den Versatz anders aufteilen.")
                 if not sp.get("straight"):
-                    # Das Werkzeug rechnet im Raum, also soll es auch im
-                    # Raum zeichnen. Die flache Skizze zeigte nur Lauf
-                    # und wahren Versatz - wohin das Passstueck seitlich
-                    # geht, stand bloss als Zahl daneben. Dieselbe
-                    # drehbare Ansicht wie bei der verdrehten Etage:
-                    # am Handy mit dem Finger zu drehen.
-                    #
-                    # **Nicht** dx hier hineingeben, sondern den
-                    # Bogenlauf: die Zeichnung beschriftet ihre
-                    # Diagonale als "Rohrweg". Mit dx waere das die
-                    # Raumdiagonale ueber die ganze Achsstrecke - und
-                    # dann stuenden zwei verschiedene Zahlen unter
-                    # demselben Namen auf einer Seite. Mit sp["run"]
-                    # stimmt die Diagonale mit "Rohrweg Mitte-Mitte"
-                    # ueberein; das restliche gerade Rohr steht als
-                    # "verbleibende gerade Laenge" darunter.
-                    fig3d = (Visualizer.plot_rolling_offset_interactive(
-                        dy, dz, sp['run']) if PLOTLY_AVAILABLE else None)
-                    if fig3d is not None:
-                        st.markdown("### 🧊 3D Vorschau")
-                        st.plotly_chart(fig3d, width="stretch")
-                    else:
-                        # Ohne Plotly bleibt die flache Skizze - besser
-                        # als gar kein Bild.
-                        st.pyplot(
-                            Visualizer.plot_2d_offset(sp['run'],
-                                                      sp['true_offset']),
-                            width="stretch")
+                    # **Nicht** dx an die 3D-Ansicht geben, sondern den
+                    # Bogenlauf: beide Zeichnungen beschriften ihre
+                    # Diagonale als "Rohrweg". Mit dx stuende dort eine
+                    # andere Zahl als in der Kennzahl darueber.
+                    _versprung_ansicht("pass_ansicht", dy, dz, sp["run"],
+                                       rohrweg=sp["travel"],
+                                       winkel=sp["elbow_deg"])
 
     # ---------------------------------------------- Etage, Winkel gesucht ---
     if fall == "etage_festmass":
