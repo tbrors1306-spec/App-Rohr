@@ -401,14 +401,19 @@ class TestPipeCalculator(unittest.TestCase):
         self.assertEqual(pos, set(range(1, len(sp["pos_rows"]) + 1)))
 
     def test_stueckliste_wand_nur_wo_sinnvoll(self):
-        """Dichtung und Schrauben haben keine Wanddicke, Rohr schon."""
+        """Dichtung und Schrauben haben keine Wanddicke, Rohr schon.
+
+        Geschrieben wird mit Komma - wie ueberall auf dem Blatt und in der
+        Zeichnung. Der Punkt waere auf einem deutschen Zettel der
+        Tausendertrenner.
+        """
         z = self._z
         sp = self.calc.build_spool(
             [z("Rohr", 1000), z("Vorschweissflansch"), z("Blindflansch")],
             100, "PN 16", schedule="XS", count_ends=False)
         w = {r["Benennung"]: r["Wand (mm)"] for r in sp["pos_rows"]}
-        self.assertEqual(w["Rohr"], "8.56")
-        self.assertEqual(w["Vorschweissflansch"], "8.56")
+        self.assertEqual(w["Rohr"], "8,56")
+        self.assertEqual(w["Vorschweissflansch"], "8,56")
         self.assertEqual(w["Blindflansch"], "")
         for name, v in w.items():
             if name.startswith(("Flanschdichtung", "Schraubensatz")):

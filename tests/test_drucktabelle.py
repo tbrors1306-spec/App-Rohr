@@ -86,12 +86,15 @@ class TestDrucktabelle(unittest.TestCase):
         self.assertEqual(list(gedruckt.columns), list(self.daten.columns))
 
     def test_masse_stehen_auf_zehntel_auf_dem_blatt(self):
-        """s = 14.6928 mm liest am Massband niemand ab - 14.7 schon. st.table
-        zeigt Kommazahlen von sich aus mit vier Stellen, darum feste Texte."""
+        """s = 14,6928 mm liest am Massband niemand ab - 14,7 schon. st.table
+        zeigt Kommazahlen von sich aus mit vier Stellen, darum feste Texte.
+
+        Mit Komma, wie auf dem Rest des Blattes auch.
+        """
         st = self._lauf(True)
         gedruckt = st.table_aufrufe[0]
-        self.assertEqual(gedruckt["Umfangsmass s (mm)"].iloc[1], "14.7")
-        self.assertEqual(gedruckt["Abtrag h (mm)"].iloc[1], "0.7")
+        self.assertEqual(gedruckt["Umfangsmass s (mm)"].iloc[1], "14,7")
+        self.assertEqual(gedruckt["Abtrag h (mm)"].iloc[1], "0,7")
 
     def test_stationsnummer_bleibt_eine_ganze_zahl(self):
         """Aus Station 7 darf keine "7.0" werden."""

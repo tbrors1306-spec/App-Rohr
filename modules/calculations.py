@@ -3,6 +3,36 @@ import re
 import pandas as pd
 from typing import Dict, List, Any
 
+def zahl(wert, stellen=1, einheit=""):
+    """Eine Zahl so schreiben, wie sie auf dem Zettel steht: mit Komma.
+
+    Die Kennzahlen zeigten bisher "707.1 mm" mit Punkt, waehrend Zeichnung
+    und Stueckliste daneben "707,1" schreiben. Auf einem deutschen Bauzettel
+    ist der Punkt der TAUSENDERTRENNER - "1.131" liest sich als elfhundert,
+    nicht als eins Komma eins. Zwei Schreibweisen auf einem Blatt sind keine
+    Schoenheitsfrage, sondern eine Fehlerquelle beim Anreissen.
+
+    Einen Tausendertrenner setzt diese Funktion mit Absicht NICHT: genau der
+    waere die Zweideutigkeit, die hier vermieden werden soll. 12000 bleibt
+    "12000", so wie es auch an der Masslinie steht.
+
+    Nachkommanullen bleiben stehen ("707,0"): sie sagen, auf welche Stelle
+    gerechnet wurde, und eine Spalte untereinander liest sich leichter.
+    Eine Zahl, die nur durch Runden negativ ist ("-0,0"), wird zu "0,0" -
+    ein Minus vor einem Mass laesst am Rohr an einen Fehler denken.
+    """
+    try:
+        w = float(wert)
+    except (TypeError, ValueError):
+        return str(wert)
+    if w != w or w in (float("inf"), float("-inf")):
+        return str(wert)
+    t = "%.*f" % (int(stellen), w)
+    if t.lstrip("-").strip("0.") == "":
+        t = t.lstrip("-")                 # "-0.0" ist am Rohr eine Null
+    t = t.replace(".", ",")
+    return t + (" " + einheit if einheit else "")
+
 # Kennung vor der Nahtnummer. Steht hier an einer Stelle, weil das von Firma
 # zu Firma anders heisst - frueher "WF", dann "GW", bei uns "SN".
 # Dieselbe Kennung wie im Rohrbuch: die Nahtnummer auf der Iso und die
@@ -107,7 +137,7 @@ class PipeCalculator:
             if i < n:
                 stations.append({
                     "Nr": i,
-                    "Winkel": f"{math.degrees(phi):.0f}°",
+                    "Winkel": f"{zahl(math.degrees(phi), 0)}°",
                     "Umfangsmaß s (mm)": round(s, 1),
                     "Abtrag h (mm)": round(h, 2),
                 })
@@ -156,7 +186,7 @@ class PipeCalculator:
             dev_s.append(s); dev_h.append(h)
             if i < n:
                 stations.append({
-                    "Nr": i, "Winkel": f"{math.degrees(phi):.0f}°",
+                    "Nr": i, "Winkel": f"{zahl(math.degrees(phi), 0)}°",
                     "Umfangsmaß s (mm)": round(s, 1), "Abtrag h (mm)": round(h, 2),
                 })
         return {"r": r, "circ": circ, "miter_angle": miter,
@@ -251,9 +281,9 @@ class PipeCalculator:
                                if std < 90.0 else 0.0}
         if cut <= 0:
             out["warnung"] = ("Die beiden Boegen stossen zusammen - bei "
-                              "DN %d und %.1f Grad braucht es mindestens "
+                              "DN %d und %s Grad braucht es mindestens "
                               "%.0f mm Rohrweg, vorhanden sind %.0f mm."
-                              % (dn, winkel, 2 * z_mass, hypotenuse))
+                              % (dn, zahl(winkel, 1), 2 * z_mass, hypotenuse))
         return out
 
     def calculate_full_offset_90(self, dn: int, offset: float,
@@ -1067,6 +1097,19 @@ class PipeCalculator:
                                "anriss": anriss,
                                "anriss_saege": anriss_saege, "t": t_pos})
 
+        # T-Stueck in der Kette, zu dem keine Abzweig-Zeile gehoert. Das Teil
+        # wird gebaut und bezahlt, aber ohne Richtung und Rohrlaenge weiss die
+        # Zeichnung nicht, wohin der Abgang zeigt - sie malt dann nur den
+        # Durchgang. Ohne diesen Hinweis sieht der Zettel vollstaendig aus,
+        # und am Graben fehlt der halbe Abzweig.
+        _t_hosts = {br["host_row"] for br in branch_out}
+        for it in items:
+            if it["part"] == "T-Stueck" and it["row"] not in _t_hosts:
+                warnings.append(
+                    "Bauteil %d ist ein T-Stueck ohne Abzweig-Zeile: Richtung "
+                    "und Rohrlaenge des Abgangs fehlen - die Zeichnung zeigt "
+                    "nur den Durchgang." % it["row"])
+
         # Flansche der Abzweige (die Naehte kommen aus der Nahtliste)
         for br in branch_out:
             if br["end"] == "Vorschweissflansch":
@@ -1257,7 +1300,7 @@ class PipeCalculator:
             # Komma, nicht Punkt - so steht es auch an der Masslinie und so
             # schreibt man es auf dem Zettel.
             mto.append({"Position": "Rohr DN%d" % d,
-                        "Menge": ("%.2f m" % (rohr_m[d] / 1000.0)).replace(".", ",")})
+                        "Menge": zahl(rohr_m[d] / 1000.0, 2, "m")})
         for (part, d), n in sorted(stueck.items()):
             mto.append({"Position": "%s DN%d" % (part, d), "Menge": "%d St" % n})
         dicht = {}
@@ -1323,14 +1366,14 @@ class PipeCalculator:
             pos_rows.append({
                 "Pos": nr_, "Anzahl": menge, "Benennung": benennung,
                 "DN": d if d else "",
-                "Wand (mm)": ("%.2f" % w) if w else "",
+                "Wand (mm)": zahl(w, 2) if w else "",
                 "Werkstoff": werk if werk is not None else werkstoff,
                 "Norm": norm if norm is not None else (NORM.get(benennung, "")),
             })
 
         for d in sorted(rohr_m):
             _pos(("Rohr", d), "Rohr",
-                 ("%.2f m" % (rohr_m[d] / 1000.0)).replace(".", ","), d,
+                 zahl(rohr_m[d] / 1000.0, 2, "m"), d,
                  norm="EN 10216-2")
         for (part, d), n in sorted(stueck.items()):
             _pos((part, d), part, "%d St" % n, d,
@@ -1568,7 +1611,7 @@ class FieldCalc:
             ang = math.radians(i * step_deg - 90.0)          # Start am Scheitel
             points.append({
                 "Nr": i + 1,
-                "Winkel": f"{i * step_deg:.1f} Grad",
+                "Winkel": f"{zahl(i * step_deg, 1)} Grad",
                 "X (mm)": round(R + R * math.cos(ang), 2),
                 "Y (mm)": round(R + R * math.sin(ang), 2),
                 "Sehne ab Nr.1 (mm)": round(2.0 * R * math.sin(math.pi * i / n), 2),

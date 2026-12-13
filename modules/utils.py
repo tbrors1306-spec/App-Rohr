@@ -6,6 +6,8 @@ import matplotlib.patches as mpatches
 from io import BytesIO
 from datetime import datetime
 
+from modules.calculations import zahl
+
 # Optional Imports
 try:
     from fpdf import FPDF
@@ -34,8 +36,8 @@ def _laengentext(mm):
     """
     if abs(float(mm)) < 10000.0:
         return "%.0f" % mm
-    t = ("%.2f" % (float(mm) / 1000.0)).rstrip("0").rstrip(".")
-    return t.replace(".", ",") + " m"
+    t = zahl(float(mm) / 1000.0, 2).rstrip("0").rstrip(",")
+    return t + " m"
 
 
 class Visualizer:
@@ -164,7 +166,7 @@ class Visualizer:
             m = math.radians(float(winkel)) / 2.0
             ax.text((r + lang * 0.13) * math.cos(m),
                     (r + lang * 0.13) * math.sin(m),
-                    "%.1f\u00b0" % float(winkel), color=marke, fontsize=12,
+                    zahl(winkel, 1) + "\u00b0", color=marke, fontsize=12,
                     fontweight="bold", ha="center", va="center")
 
         # Bildrand von Hand setzen. Der automatische richtet sich nur
@@ -302,7 +304,7 @@ class Visualizer:
         ax.set_rticks([])               
         ax.set_rlim(0, 1)
         ax.grid(True, alpha=0.3)
-        ax.set_title(f"Verdrehung: {rotation_angle:.1f}°", va='bottom', fontsize=10, fontweight='bold')
+        ax.set_title(f"Verdrehung: {zahl(rotation_angle, 1)}°", va='bottom', fontsize=10, fontweight='bold')
         ax.text(math.radians(90), 1.2, "R", ha='center', fontweight='bold')
         ax.text(math.radians(270), 1.2, "L", ha='center', fontweight='bold')
         plt.close(fig)
@@ -375,7 +377,7 @@ class Visualizer:
             p_out = (a[0] + od / 2 * nrm[0], a[1] + od / 2 * nrm[1])
             p_in = (a[0] - od / 2 * nrm[0], a[1] - od / 2 * nrm[1])
             ax.plot([p_in[0], p_out[0]], [p_in[1], p_out[1]], color='#0f172a', lw=2)
-        ax.annotate(f"Knick je Naht\n{math.degrees(tau):.1f}°",
+        ax.annotate(f"Knick je Naht\n{zahl(math.degrees(tau), 1)}°",
                     xy=A(tau / 2), xytext=(A(tau / 2)[0] + radius * 0.15,
                                            A(tau / 2)[1] + od * 1.4),
                     fontsize=9, color='#0f172a',
@@ -385,13 +387,13 @@ class Visualizer:
         mid = A(T / 2)
         ax.plot([0, mid[0]], [0, mid[1]], color='#94a3b8', lw=1, ls='-.')
         ax.plot(0, 0, 'o', color='#94a3b8', ms=4)
-        ax.text(mid[0] * 0.55, mid[1] * 0.55, f"R = {radius:.0f}", fontsize=9,
+        ax.text(mid[0] * 0.55, mid[1] * 0.55, f"R = {zahl(radius, 0)}", fontsize=9,
                 color='#64748b', ha='center')
 
         ax.set_aspect('equal', 'box')
         ax.axis('off')
         ax.legend(fontsize=8, loc='lower left')
-        ax.set_title(f"Segment-Bogen · {n} Segmente · {n - 1} Nähte · gesamt {total_angle:.0f}°",
+        ax.set_title(f"Segment-Bogen · {n} Segmente · {n - 1} Nähte · gesamt {zahl(total_angle, 0)}°",
                      fontsize=11, fontweight='bold')
         plt.tight_layout()
         plt.close(fig)
@@ -411,9 +413,9 @@ class Visualizer:
         ax.plot(x_bot, y_bot, 'b-', linewidth=3, label='Bauch')
         ax.plot([x_top[0], x_bot[0]], [y_top[0], y_bot[0]], 'k--', linewidth=1)
         ax.plot([x_top[1], x_bot[1]], [y_top[1], y_bot[1]], 'k--', linewidth=1)
-        ax.annotate(f"{top_len:.1f}", xy=(0, height/2 + height*0.1), ha='center', color='red', fontweight='bold')
-        ax.annotate(f"{bot_len:.1f}", xy=(0, -height/2 - height*0.2), ha='center', color='blue', fontweight='bold')
-        ax.set_title(f"Mittelstück ({angle:.1f}° Schnitt)", fontsize=10)
+        ax.annotate(f"{zahl(top_len, 1)}", xy=(0, height/2 + height*0.1), ha='center', color='red', fontweight='bold')
+        ax.annotate(f"{zahl(bot_len, 1)}", xy=(0, -height/2 - height*0.2), ha='center', color='blue', fontweight='bold')
+        ax.set_title(f"Mittelstück ({zahl(angle, 1)}° Schnitt)", fontsize=10)
         ax.set_xlim(-top_len/2 - 50, top_len/2 + 50)
         ax.set_ylim(-height, height)
         ax.axis('off')
@@ -447,7 +449,7 @@ class Visualizer:
                 
                 # Label if long enough
                 if cut.length > bar.length * 0.05:
-                   ax.text(x_start + cut.length/2, i, f"{cut.length:.0f}", ha='center', va='center', color='white', fontsize=8, fontweight='bold')
+                   ax.text(x_start + cut.length/2, i, f"{zahl(cut.length, 0)}", ha='center', va='center', color='white', fontsize=8, fontweight='bold')
                 else: 
                    # if very small, maybe don't label or label above?
                    pass
@@ -461,7 +463,7 @@ class Visualizer:
             
             # Label remaining waste?
             if bar.waste > 0:
-                 ax.text(bar.length, i, f"Rest: {bar.waste:.1f}", ha='right', va='center', color='#94a3b8', fontsize=8, alpha=0.8)
+                 ax.text(bar.length, i, f"Rest: {zahl(bar.waste, 1)}", ha='right', va='center', color='#94a3b8', fontsize=8, alpha=0.8)
 
         ax.set_yticks(y_pos)
         ax.set_yticklabels([f"Stange {b.id}" for b in bars])
@@ -982,6 +984,12 @@ class Visualizer:
                     _laengentext(b_["mass_ok"]),
                     span, belegt, linien=mlinien)
 
+        # T-Stuecke, zu denen keine Abzweig-Zeile gehoert: die bekommen ihr
+        # Symbol hier, denn die Abzweig-Schleife oben kennt sie nicht.
+        t_leer = ({it["row"] for it in spool["items"]
+                   if it["part"] == "T-Stueck"}
+                  - {b_.get("host_row") for b_ in spool.get("branches", [])})
+
         for it in spool["items"]:
             ls = by_row.get(it["row"])
             if not ls:
@@ -1008,7 +1016,22 @@ class Visualizer:
             # erkennt man einen Schieber nicht mehr von einem Punkt.
             s_it = (sym if n < 1e-9
                     else max(sym * 0.55, min(sym, 0.40 * n)))
-            Visualizer._part_symbol(ax, it["part"], a, b, mid, u, p, s_it, it["ends"])
+            vz_t = 0.0
+            if it["row"] in t_leer:
+                # Welche Seite ist freier? Die Kettenmasse stehen schon, also
+                # laesst sich das nachsehen statt raten.
+                def _t_kasten(vz, m=mid, pp=p, st=s_it):
+                    q = (m[0] + pp[0] * 5.6 * st * vz,
+                         m[1] + pp[1] * 5.6 * st * vz)
+                    return (min(m[0], q[0]) - st * 0.8,
+                            min(m[1], q[1]) - st * 0.8,
+                            max(m[0], q[0]) + st * 0.8,
+                            max(m[1], q[1]) + st * 0.8)
+                vz_t = min((1.0, -1.0), key=lambda v:
+                           Visualizer._ueberlappung(_t_kasten(v), belegt))
+                belegt.append(_t_kasten(vz_t))
+            Visualizer._part_symbol(ax, it["part"], a, b, mid, u, p, s_it,
+                                    it["ends"], leer_t=vz_t)
             # Das Symbol belegt Flaeche: sonst landet eine Masszahl mitten in
             # einer Armatur, weil dort ja "kein Text" steht.
             belegt.append((mid[0] - s_it, mid[1] - s_it,
@@ -1453,7 +1476,7 @@ class Visualizer:
             ("Auslegungstemperatur", kopf.get("temp", "")),
             ("Isolierung", kopf.get("isol", "")),
             ("Rohr gesamt",
-             ("%.2f m" % (spool.get("total_axis", 0) / 1000.0)).replace(".", ",")),
+             zahl(spool.get("total_axis", 0) / 1000.0, 2, "m")),
             ("Naehte / Flansche", "%d / %d" % (spool.get("naehte", 0),
                                                spool.get("flanschverbindungen", 0))),
             ("Baustellennaehte", "%d" % sum(1 for n in spool.get("nahtliste", [])
@@ -2261,7 +2284,7 @@ class Visualizer:
                     zorder=8)
 
     @staticmethod
-    def _part_symbol(ax, part, a, b, mid, u, p, s, ends=None):
+    def _part_symbol(ax, part, a, b, mid, u, p, s, ends=None, leer_t=0.0):
         """Formteilsymbol. a/b = Anfang/Ende des Bauteils, mid = Mitte,
         u = Richtung, p = quer dazu (alles in der Iso-Ebene)."""
         col = '#b91c1c'
@@ -2350,7 +2373,23 @@ class Visualizer:
         elif part == "Reduzierung":
             for base, half in ((a, 1.0), (b, 0.55)):
                 bar(base, 0.0, half, 2.0, '#64748b')
-        # Bogen / Rohr / T-Stueck: kein eigenes Symbol
+        elif part == "T-Stueck" and leer_t:
+            # T-Stueck ohne Abzweig-Zeile. Bisher stand hier gar nichts: eine
+            # glatte Linie, als waere ein Rohr eingebaut. Das Quadrat ist
+            # dasselbe wie am Abzweig, der Abgang aber GESTRICHELT und mit "?"
+            # - weil Richtung und Laenge eben nicht eingetragen sind. Die
+            # Seite (leer_t = +1/-1) sucht der Aufrufer aus, er kennt den
+            # freien Platz; quer zur Achse liegt sie in jedem Fall.
+            ax.plot(mid[0], mid[1], 's', mfc='white', mec=col, mew=1.1,
+                    ms=4.2, zorder=6)
+            q = pos(mid, 0.0, 4.2 * leer_t)
+            ax.plot([mid[0], q[0]], [mid[1], q[1]], color='#94a3b8', lw=1.5,
+                    ls=(0, (3, 2)), zorder=5, solid_capstyle='round')
+            q2 = pos(mid, 0.0, 5.0 * leer_t)
+            ax.text(q2[0], q2[1], "?", fontsize=7.5, color='#94a3b8',
+                    ha='center', va='center', zorder=6)
+        # Bogen / Rohr / T-Stueck mit Abzweig: kein eigenes Symbol
+        # (beim Abzweig-T setzt die Abzweig-Schleife das Quadrat an die Wurzel)
 
 
 class Exporter:

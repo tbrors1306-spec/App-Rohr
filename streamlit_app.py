@@ -24,7 +24,7 @@ except Exception:                              # nicht installiert oder kaputt
 from modules.models import FittingItem, SavedCut
 from modules.calculations import (
     PipeCalculator, HandbookCalculator,
-    FieldCalc, PipeRef,
+    FieldCalc, PipeRef, zahl,
 )
 from modules.utils import Visualizer, Exporter, PLOTLY_AVAILABLE
 from modules.optimization import CuttingOptimizer, CutRequest
@@ -57,6 +57,31 @@ def _glatt(wert):
     return 0.0 if abs(float(wert)) < MASS_TOLERANZ else float(wert)
 
 
+# Der Name der Saege-Seite steht an einer Stelle. Er kam frueher an sieben
+# Stellen als Text vor - einmal sogar mit anderem Emoji-Schreibweg.
+TAB_SAEGE = "\U0001FA9A Smarte S\u00e4ge"
+
+
+def _an_saege(laenge):
+    """Zur Smarten Saege wechseln und die Saegelaenge mitnehmen.
+
+    Die Bereichsleiste oben ist ein st.pills mit dem Schluessel "nav_pills".
+    Ein Widget mit Schluessel merkt sich seinen Wert SELBST; "default" gilt
+    nur beim allerersten Durchlauf. Wer also nur active_tab umsetzt, wird
+    beim naechsten Durchlauf von den Pills wieder ueberstimmt: der Knopf tat
+    scheinbar nichts, und das Mass kam nie an der Saege an.
+
+    Die Pills hier direkt umzustellen geht nicht - Streamlit verbietet das,
+    sobald das Widget im laufenden Durchlauf schon gezeichnet wurde
+    ("cannot be modified after the widget ... is instantiated"), und die
+    Leiste steht ganz oben. Darum nur ein Zettel: main() liest ihn beim
+    naechsten Durchlauf, bevor die Leiste gebaut wird.
+    """
+    st.session_state.springe_zu = TAB_SAEGE
+    st.session_state.transfer_cut_length = float(laenge)
+    st.rerun()
+
+
 st.set_page_config(
     page_title="PipeCraft",
     page_icon="🏗️",
@@ -75,7 +100,13 @@ st.markdown("""
     .machine-header-saw { border-bottom: 4px solid #f97316; color: #f97316; padding: 5px 0; font-weight: 700; font-size: 1.2rem; margin-bottom: 15px; text-transform: uppercase; }
     .machine-header-geo { border-bottom: 4px solid #0ea5e9; color: #0ea5e9; padding: 5px 0; font-weight: 700; font-size: 1.2rem; margin-bottom: 15px; text-transform: uppercase; }
     .machine-header-doc { border-bottom: 4px solid #64748b; color: #64748b; padding: 5px 0; font-weight: 700; font-size: 1.2rem; margin-bottom: 15px; text-transform: uppercase; }
-    div[data-testid="stVerticalBlockBorderWrapper"] { background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.5rem; }
+    /* "stVerticalBlockBorderWrapper" stand hier mal fuer den Rahmen-Kasten
+       (st.container(border=True)). Diesen Container gibt es in Streamlit 1.62
+       nicht mehr - nachgezaehlt im laufenden Browser: null Treffer. Die Regel
+       hat also nichts getan. Ersatzlos raus statt umgehaengt: der heutige
+       Kasten heisst "stVerticalBlock", und so heisst JEDER Block - weiss und
+       gerahmt waere dann die ganze Seite. Den Rahmen zeichnet Streamlit
+       inzwischen selbst. */
     div[data-testid="stMetric"] { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 15px; }
 
     /* --- Hauptmenue (st.pills) ---------------------------------------------
@@ -213,7 +244,9 @@ st.markdown("""
 
         div[data-testid="stMetricValue"] { font-size: 1.35rem !important; }
         div[data-testid="stMetric"] { padding: 10px !important; }
-        div[data-testid="stVerticalBlockBorderWrapper"] { padding: 1rem !important; }
+        /* Hier stand dieselbe tote Regel fuers Handy. Gemessen bei 375 px:
+           der Kasten hat von sich aus 15 px Rand - die Regel haette ihn auf
+           16 px VERGROESSERT. Nichts verloren. */
         div[data-testid="stImage"] img, .stImage img { max-width: 100% !important; height: auto !important; }
         .machine-header-saw, .machine-header-geo, .machine-header-doc { font-size: 1.05rem !important; }
 
@@ -333,7 +366,7 @@ def render_smart_saw(calc: PipeCalculator, df: pd.DataFrame, current_dn: int, pn
                 
                 st.session_state.last_calc_result = {
                     "final": final, "raw": raw_len, "total_deduct": total,
-                    "info": f"Teile -{sum_fit:.1f} | Spalte -{sum_gap:.1f} | Dicht. -{sum_gskt:.1f}"
+                    "info": f"Teile -{zahl(sum_fit, 1)} | Spalte -{zahl(sum_gap, 1)} | Dicht. -{zahl(sum_gskt, 1)}"
                 }
 
             # 2. LISTE DER BEREITS GEWÄHLTEN BAUTEILE (JETZT HIER UNTERHALB)
@@ -344,7 +377,7 @@ def render_smart_saw(calc: PipeCalculator, df: pd.DataFrame, current_dn: int, pn
                     with st.container():
                         cr1, cr2, cr3 = st.columns([3, 1.5, 0.5])
                         cr1.text(f"{item.count}x {item.name}")
-                        cr2.text(f"-{item.total_deduction:.1f}")
+                        cr2.text(f"-{zahl(item.total_deduction, 1)}")
                         if cr3.button("🗑️", key=f"d_{item.id}", help="Entfernen"):
                             st.session_state.fitting_list.pop(i)
                             st.rerun()
@@ -359,9 +392,9 @@ def render_smart_saw(calc: PipeCalculator, df: pd.DataFrame, current_dn: int, pn
                 st.divider()
                 
                 if res['final'] < -MASS_TOLERANZ:
-                    st.error(f"⚠️ Negativmaß! ({res['final']:.1f} mm)")
+                    st.error(f"⚠️ Negativmaß! ({zahl(res['final'], 1)} mm)")
                 else:
-                    st.metric("Sägelänge (Z)", f"{res['final']:.1f} mm")
+                    st.metric("Sägelänge", f"{zahl(res['final'], 1)} mm")
                     st.caption(res['info'])
                     
                     # Tolerance Stack Calculator
@@ -380,8 +413,8 @@ def render_smart_saw(calc: PipeCalculator, df: pd.DataFrame, current_dn: int, pn
                         
                         st.divider()
                         tm1, tm2 = st.columns(2)
-                        tm1.metric("Original", f"{tol_result['original']:.1f} mm")
-                        tm2.metric("Korrigiert", f"{tol_result['adjusted']:.1f} mm", delta=f"+{tol_result['compensation']:.1f} mm")
+                        tm1.metric("Original", f"{zahl(tol_result['original'], 1)} mm")
+                        tm2.metric("Korrigiert", f"{zahl(tol_result['adjusted'], 1)} mm", delta=f"+{zahl(tol_result['compensation'], 1)} mm")
                         st.caption(f"📏 Für {tol_result['num_welds']} Nähte à {tol_result['shrinkage_per_weld']}mm")
                     
                     if st.button("💾 IN LISTE SPEICHERN", type="primary", width="stretch"):
@@ -483,7 +516,7 @@ def render_smart_saw(calc: PipeCalculator, df: pd.DataFrame, current_dn: int, pn
                     st.markdown("##### Ergebnis:")
                     m1, m2 = st.columns(2)
                     m1.metric("Benötigte Stangen", f"{len(bars)} Stk")
-                    m2.metric("Gesamtabfall", f"{total_waste/1000:.2f} m")
+                    m2.metric("Gesamtabfall", f"{zahl(total_waste/1000, 2)} m")
                     
                     fig_opt = Visualizer.plot_cutting_plan(bars)
                     if fig_opt:
@@ -491,8 +524,8 @@ def render_smart_saw(calc: PipeCalculator, df: pd.DataFrame, current_dn: int, pn
                     
                     with st.expander("Detailliste"):
                         for b in bars:
-                            st.markdown(f"**Stange {b.id}** (Rest: {b.waste:.1f}mm)")
-                            txts = [f"{c.length:.0f}" for c in b.cuts]
+                            st.markdown(f"**Stange {b.id}** (Rest: {zahl(b.waste, 1)}mm)")
+                            txts = [f"{zahl(c.length, 0)}" for c in b.cuts]
                             st.caption(" | ".join(txts))
 
             st.markdown("<div style='margin-top: 20px;'></div>", unsafe_allow_html=True)
@@ -1265,9 +1298,9 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
     fig = Visualizer.plot_spool(
         sp,
         # Komma wie an der Masslinie und in der Stueckliste
-        ("DN %d - Rohr %.2f m - %d Naehte - %d Flanschverbindungen"
-         % (dn_start, sp["total_axis"] / 1000.0, sp["naehte"],
-            sp["flanschverbindungen"])).replace(".", ","),
+        ("DN %d - Rohr %s - %d Naehte - %d Flanschverbindungen"
+         % (dn_start, zahl(sp["total_axis"] / 1000.0, 2, "m"), sp["naehte"],
+            sp["flanschverbindungen"])),
         massstab=massstab, naht_nr=True, ballons=True, modus=modus,
         masse=not ohne_masse, raster=raster)
     st.pyplot(fig, width="stretch")
@@ -1310,7 +1343,9 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
         "**Symbole:** roter Querstrich = Vorschweissflansch (1 Strich = 1 Flansch) - "
         "Fliege mit Spindel = Armatur - offener Kreis = Montagestoss - "
         "grauer Doppelstrich = Reduzierung - rotes Quadrat = Fertig-T - "
-        "rote Raute = Anschweissstutzen - Knick = Bogen. "
+        "rote Raute = Anschweissstutzen - Knick = Bogen - "
+        "**grau gestrichelter Stummel mit ?** = T-Stueck ohne Abzweig-Zeile: "
+        "Richtung und Laenge des Abgangs fehlen noch. "
         "**Nahtzeichen:** schwarzer Punkt = Werkstattnaht - roter Kreis mit "
         "Kreuz = Baustellennaht. "
         "**Bemassung:** auf der Zeichnung steht nur je ein **Gesamtmass "
@@ -1405,9 +1440,9 @@ def render_tab_handbook(calc: PipeCalculator, dn: int, pn: str):
         with c_geo1:
             with st.container(border=True):
                 st.markdown("##### 📐 Flansch")
-                st.write(f"**Baulänge (Typ 11):** {flange_b:.0f} mm | "
-                         f"**Blattdicke C:** {flange_c:.0f} mm")
-                st.write(f"**Lochkreis:** {lk:.0f} mm | **Bohrung:** {n_holes} x {bolt}")
+                st.write(f"**Baulänge (Typ 11):** {zahl(flange_b, 0)} mm | "
+                         f"**Blattdicke C:** {zahl(flange_c, 0)} mm")
+                st.write(f"**Lochkreis:** {zahl(lk, 0)} mm | **Bohrung:** {n_holes} x {bolt}")
                 progress_val = min(lk / (od + 100), 1.0)
                 st.progress(progress_val, text="Lochkreis Verhältnis")
 
@@ -1416,7 +1451,7 @@ def render_tab_handbook(calc: PipeCalculator, dn: int, pn: str):
                 st.markdown("##### 🔘 Dichtung (Check)")
                 d_innen = od - (2*wt_input) 
                 d_aussen = lk - (int(bolt.replace("M","")) * 1.5)
-                st.info(f"ID: ~{d_innen:.0f} mm | AD: ~{d_aussen:.0f} mm | 2.0mm")
+                st.info(f"ID: ~{zahl(d_innen, 0)} mm | AD: ~{zahl(d_aussen, 0)} mm | 2.0mm")
 
         st.divider()
     
@@ -1462,7 +1497,7 @@ def render_tab_handbook(calc: PipeCalculator, dn: int, pn: str):
                 st.caption(
                     f"Länge = C + C + 2·Dichtleiste(2 mm) + Dichtung + "
                     f"{'2·' if is_stud else ''}(Mutter ≈ 0,85·d + 2 Gewindegänge), "
-                    f"aufgerundet auf 5 mm (hier C = {flange_c:.0f} mm, EN 1092-1 Typ 11). "
+                    f"aufgerundet auf 5 mm (hier C = {zahl(flange_c, 0)} mm, EN 1092-1 Typ 11). "
                     "So stehen real ~2–3½ Gänge über die Mutter. "
                     "Richtwert; Blind-/Losflansch und RTJ weichen ab."
                 )
@@ -1482,7 +1517,7 @@ def render_tab_handbook(calc: PipeCalculator, dn: int, pn: str):
         m1, m2 = st.columns(2)
         m1.metric("DN", f"DN {sc['dn']}")
         m2.metric("Außendurchmesser", _fmt_len(sc['od']),
-                  f'{sc["od"]/25.4:.3f}"' if st.session_state.get("global_unit") != "Zoll" else f"{sc['od']:.1f} mm")
+                  f'{zahl(sc["od"]/25.4, 3)}"' if st.session_state.get("global_unit") != "Zoll" else f"{zahl(sc['od'], 1)} mm")
         _df_sched = pd.DataFrame(sc["rows"])
         if st.session_state.get("global_unit") == "Zoll":
             for col in ("Wand (mm)", "Innen-Ø (mm)"):
@@ -1560,7 +1595,7 @@ def _anreiss_tabelle(daten, key, hoehe=260):
         # Stellen an - "267.7000 mm" liest am Massband niemand ab. Ganze
         # Zahlen (Stationsnummer) bleiben, wie sie sind.
         if pd.api.types.is_float_dtype(d[sp]):
-            d[sp] = d[sp].map(lambda v: "" if pd.isna(v) else "%.1f" % v)
+            d[sp] = d[sp].map(lambda v: "" if pd.isna(v) else zahl(v, 1))
     d.index = [""] * len(d)          # st.table kennt kein hide_index
     st.table(d)
     st.caption("Alle %d Stationen stehen auf dem Blatt. Drucken: Teilen "
@@ -1615,13 +1650,13 @@ def render_field_calc(calc: PipeCalculator, df: pd.DataFrame):
                     with st.container(border=True):
                         st.markdown("**Ergebnis**")
                         m1, m2, m3 = st.columns(3)
-                        m1.metric("a", f"{res['a']:.1f} mm")
-                        m2.metric("b", f"{res['b']:.1f} mm")
-                        m3.metric("c", f"{res['c']:.1f} mm")
+                        m1.metric("a", f"{zahl(res['a'], 1)} mm")
+                        m2.metric("b", f"{zahl(res['b'], 1)} mm")
+                        m3.metric("c", f"{zahl(res['c'], 1)} mm")
                         m4, m5, m6 = st.columns(3)
-                        m4.metric("α", f"{res['alpha']:.2f}°")
-                        m5.metric("β", f"{res['beta']:.2f}°")
-                        m6.metric("Fläche", f"{res['area']/100:.1f} cm²")
+                        m4.metric("α", f"{zahl(res['alpha'], 2)}°")
+                        m5.metric("β", f"{zahl(res['beta'], 2)}°")
+                        m6.metric("Fläche", f"{zahl(res['area']/100, 1)} cm²")
         else:
             with c_in:
                 with st.container(border=True):
@@ -1643,14 +1678,14 @@ def render_field_calc(calc: PipeCalculator, df: pd.DataFrame):
                     with st.container(border=True):
                         st.markdown("**Ergebnis**")
                         m1, m2, m3 = st.columns(3)
-                        m1.metric("a", f"{res['a']:.1f} mm")
-                        m2.metric("b", f"{res['b']:.1f} mm")
-                        m3.metric("c", f"{res['c']:.1f} mm")
+                        m1.metric("a", f"{zahl(res['a'], 1)} mm")
+                        m2.metric("b", f"{zahl(res['b'], 1)} mm")
+                        m3.metric("c", f"{zahl(res['c'], 1)} mm")
                         m4, m5, m6 = st.columns(3)
-                        m4.metric("α", f"{res['alpha']:.2f}°")
-                        m5.metric("β", f"{res['beta']:.2f}°")
-                        m6.metric("γ", f"{res['gamma']:.2f}°")
-                        st.caption(f"Umfang {res['umfang']:.1f} mm · Fläche {res['area']/100:.1f} cm²")
+                        m4.metric("α", f"{zahl(res['alpha'], 2)}°")
+                        m5.metric("β", f"{zahl(res['beta'], 2)}°")
+                        m6.metric("γ", f"{zahl(res['gamma'], 2)}°")
+                        st.caption(f"Umfang {zahl(res['umfang'], 1)} mm · Fläche {zahl(res['area']/100, 1)} cm²")
 
     # ---------------------------------------------------------------- Circle -
     with t_circ:
@@ -1670,11 +1705,11 @@ def render_field_calc(calc: PipeCalculator, df: pd.DataFrame):
                 with st.container(border=True):
                     st.markdown("**Anreißmaße**")
                     m1, m2, m3 = st.columns(3)
-                    m1.metric("Winkelschritt", f"{res['step_deg']:.2f}°")
-                    m2.metric("Bogenmaß / Teil", f"{res['arc']:.2f} mm")
-                    m3.metric("Sehne (Teilung)", f"{res['chord']:.2f} mm")
-                    st.caption(f"Ø {res['D']:.1f} mm · Umfang {res['circ']:.1f} mm · "
-                               f"Maß über Eck/gegenüber {res['across']:.1f} mm")
+                    m1.metric("Winkelschritt", f"{zahl(res['step_deg'], 2)}°")
+                    m2.metric("Bogenmaß / Teil", f"{zahl(res['arc'], 2)} mm")
+                    m3.metric("Sehne (Teilung)", f"{zahl(res['chord'], 2)} mm")
+                    st.caption(f"Ø {zahl(res['D'], 1)} mm · Umfang {zahl(res['circ'], 1)} mm · "
+                               f"Maß über Eck/gegenüber {zahl(res['across'], 1)} mm")
         if "error" not in res:
             cga, cgb = st.columns([1, 1])
             with cga:
@@ -1856,14 +1891,12 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 else:
                     st.markdown("**Ergebnis**")
                     m1, m2 = st.columns(2)
-                    m1.metric("Zuschnitt (Rohr)", f"{res['cut_length']:.1f} mm")
-                    m2.metric("Etagenlänge", f"{res['hypotenuse']:.1f} mm")
-                    st.info(f"Benötigter Platz (Länge): {res['run']:.1f} mm")
+                    m1.metric("Sägelänge", f"{zahl(res['cut_length'], 1)} mm")
+                    m2.metric("Etagenlänge", f"{zahl(res['hypotenuse'], 1)} mm")
+                    st.info(f"Benötigter Platz (Länge): {zahl(res['run'], 1)} mm")
                     
                     if st.button("➡️ An Säge (2D)", key="btn_2d_saw"):
-                        st.session_state.active_tab = "🪚 Smarte Säge"
-                        st.session_state.transfer_cut_length = res['cut_length']
-                        st.rerun()
+                        _an_saege(res['cut_length'])
 
     if fall == "etage_rolling":
         render_tool_help("geo_3d")
@@ -1900,22 +1933,20 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 res = st.session_state.calc_res_3d
 
                 col_res1, col_res2 = st.columns(2)
-                col_res1.metric("Zuschnitt (Rohr)", f"{res['cut_length']:.1f} mm")
-                col_res1.caption(f"Abzug 2x {res['deduction']:.1f} mm")
+                col_res1.metric("Sägelänge", f"{zahl(res['cut_length'], 1)} mm")
+                col_res1.caption(f"Abzug 2x {zahl(res['deduction'], 1)} mm")
 
-                col_res2.metric("Rohrweg (Mitte)", f"{res['travel_center']:.1f} mm")
-                col_res2.caption(f"Hypotenuse bei {res['angle']:.1f}°")
+                col_res2.metric("Rohrweg (Mitte)", f"{zahl(res['travel_center'], 1)} mm")
+                col_res2.caption(f"Hypotenuse bei {zahl(res['angle'], 1)}°")
 
-                st.info(f"Benötigte Baulänge (Run): {res['run_length']:.1f} mm · "
-                        f"Verdrehung (Roll) {res['roll_angle']:.1f}°")
+                st.info(f"Benötigte Baulänge (Run): {zahl(res['run_length'], 1)} mm · "
+                        f"Verdrehung (Roll) {zahl(res['roll_angle'], 1)}°")
                 if res['cut_length'] < -MASS_TOLERANZ:
-                    st.warning("⚠️ Negatives Zuschnittmaß – die zwei Bögen brauchen mehr "
+                    st.warning("⚠️ Negative Sägelänge – die zwei Bögen brauchen mehr "
                                "Weg, als der Versatz hergibt. Steileren Bogenwinkel wählen.")
 
                 if st.button("➡️ An Säge (3D)", key="btn_3d_saw"):
-                    st.session_state.active_tab = "🪚 Smarte Säge"
-                    st.session_state.transfer_cut_length = res['cut_length']
-                    st.rerun()
+                    _an_saege(res['cut_length'])
 
                 _versprung_ansicht("roll_ansicht", res['roll_val'],
                                    res['set_val'], res['run_length'],
@@ -1936,23 +1967,23 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                                              value=90.0, step=0.5, key="bend_angle")
                 row_b = calc.get_row(dn_bend)
                 st.caption(
-                    f"Bogenradius (BA3): **{float(row_b['Radius_BA3']):.0f} mm**  ·  "
-                    f"Ø außen: **{float(row_b['D_Aussen']):.1f} mm**"
+                    f"Bogenradius (BA3): **{zahl(float(row_b['Radius_BA3']), 0)} mm**  ·  "
+                    f"Ø außen: **{zahl(float(row_b['D_Aussen']), 1)} mm**"
                 )
 
         bend_res = calc.calculate_bend_details(dn_bend, angle_bend)
 
         with c_out:
             with st.container(border=True):
-                st.markdown(f"**Ergebnis — DN {dn_bend} / {angle_bend:.1f}°**")
-                st.metric("Vorbau (Z-Maß)", f"{bend_res['vorbau']:.1f} mm",
+                st.markdown(f"**Ergebnis — DN {dn_bend} / {zahl(angle_bend, 1)}°**")
+                st.metric("Vorbau (Z-Maß)", f"{zahl(bend_res['vorbau'], 1)} mm",
                           help="Achsmaß Rohrende → Achsen-Schnittpunkt = Fitting-Abzug pro Seite.")
                 st.divider()
                 st.caption("Abwicklungslängen über den Bogen")
                 m1, m2, m3 = st.columns(3)
-                m1.metric("Rücken (außen)", f"{bend_res['bogen_aussen']:.1f} mm")
-                m2.metric("Mitte (Achse)", f"{bend_res['bogen_mitte']:.1f} mm")
-                m3.metric("Bauch (innen)", f"{bend_res['bogen_innen']:.1f} mm")
+                m1.metric("Rücken (außen)", f"{zahl(bend_res['bogen_aussen'], 1)} mm")
+                m2.metric("Mitte (Achse)", f"{zahl(bend_res['bogen_mitte'], 1)} mm")
+                m3.metric("Bauch (innen)", f"{zahl(bend_res['bogen_innen'], 1)} mm")
 
         st.caption(
             "ℹ️ **Vorbau** = Abzug pro Seite bei der Sägelängen-Berechnung.  "
@@ -1990,12 +2021,12 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                                 f"({res_seg['num_segments'] - 2} ganze + 2 halbe) · "
                                 f"{res_seg['num_welds']} Nähte**")
                     h1, h2, h3 = st.columns(3)
-                    h1.metric("Sägeblatt-Neigung", f"{res_seg['miter_angle']:.1f}°",
+                    h1.metric("Sägeblatt-Neigung", f"{zahl(res_seg['miter_angle'], 1)}°",
                               help="So schräg stellst du das Sägeblatt für jede Schnittfläche.")
-                    h2.metric("Knick je Naht", f"{res_seg['turn_per_weld']:.1f}°",
+                    h2.metric("Knick je Naht", f"{zahl(res_seg['turn_per_weld'], 1)}°",
                               help="Um so viel ändert sich die Rohrachse an jeder Schweißnaht "
                                    "(= 2 × Sägeblatt-Neigung).")
-                    h3.metric("Ø außen", f"{res_seg['od']:.1f} mm")
+                    h3.metric("Ø außen", f"{zahl(res_seg['od'], 1)} mm")
 
         if "error" not in res_seg:
             st.pyplot(Visualizer.plot_segment_bend(
@@ -2005,14 +2036,14 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
             r1, r2 = st.columns(2)
             with r1:
                 st.markdown("Ganzes Segment · *beide Enden geschnitten*")
-                st.metric("Rücken (außen, lang)", f"{res_seg['mid_back']:.1f} mm")
-                st.metric("Achse (Mitte)", f"{res_seg['mid_center']:.1f} mm")
-                st.metric("Bauch (innen, kurz)", f"{res_seg['mid_belly']:.1f} mm")
+                st.metric("Rücken (außen, lang)", f"{zahl(res_seg['mid_back'], 1)} mm")
+                st.metric("Achse (Mitte)", f"{zahl(res_seg['mid_center'], 1)} mm")
+                st.metric("Bauch (innen, kurz)", f"{zahl(res_seg['mid_belly'], 1)} mm")
             with r2:
                 st.markdown("Endstück · *ein Ende geschnitten, ein Ende gerade*")
-                st.metric("Rücken", f"{res_seg['end_back']:.1f} mm")
-                st.metric("Achse", f"{res_seg['end_center']:.1f} mm")
-                st.metric("Bauch", f"{res_seg['end_belly']:.1f} mm")
+                st.metric("Rücken", f"{zahl(res_seg['end_back'], 1)} mm")
+                st.metric("Achse", f"{zahl(res_seg['end_center'], 1)} mm")
+                st.metric("Bauch", f"{zahl(res_seg['end_belly'], 1)} mm")
             with st.expander("📐 Ein Segment flach (Anreißhilfe)", expanded=False):
                 st.pyplot(Visualizer.plot_segment_schematic(
                     res_seg['mid_back'], res_seg['mid_belly'], res_seg['od'], res_seg['miter_angle']),
@@ -2052,9 +2083,9 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 with st.container(border=True):
                     st.markdown(f"**Ergebnis — Stutzen DN {dns} auf Hauptrohr DN {dnh}**")
                     m1, m2, m3 = st.columns(3)
-                    m1.metric("Stutzen-Umfang", f"{res['branch_circ']:.1f} mm")
-                    m2.metric("Größter Abtrag h", f"{res['h_max']:.1f} mm")
-                    m3.metric("Ø-Verhältnis d/D", f"{res['r'] / res['R']:.2f}")
+                    m1.metric("Stutzen-Umfang", f"{zahl(res['branch_circ'], 1)} mm")
+                    m2.metric("Größter Abtrag h", f"{zahl(res['h_max'], 1)} mm")
+                    m3.metric("Ø-Verhältnis d/D", f"{zahl(res['r'] / res['R'], 2)}")
                     st.caption(
                         "**h** = Materialabtrag ab der Anreißlinie im tiefsten Punkt "
                         "(Kontakt am Hauptrohr-Scheitel). **s** = Maßband-Weg um den "
@@ -2173,11 +2204,11 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 st.error(res["error"])
             else:
                 with st.container(border=True):
-                    st.markdown(f"**Ergebnis — DN {dns} auf DN {dnh}, β = {res['beta_deg']:.0f}°, e = {res['offset_e']:.0f} mm**")
+                    st.markdown(f"**Ergebnis — DN {dns} auf DN {dnh}, β = {zahl(res['beta_deg'], 0)}°, e = {zahl(res['offset_e'], 0)} mm**")
                     m1, m2, m3 = st.columns(3)
-                    m1.metric("Stutzen-Umfang", f"{res['branch_circ']:.1f} mm")
-                    m2.metric("Größter Abtrag h", f"{res['h_max']:.1f} mm")
-                    m3.metric("Ø-Verhältnis d/D", f"{res['r']/res['R']:.2f}")
+                    m1.metric("Stutzen-Umfang", f"{zahl(res['branch_circ'], 1)} mm")
+                    m2.metric("Größter Abtrag h", f"{zahl(res['h_max'], 1)} mm")
+                    m3.metric("Ø-Verhältnis d/D", f"{zahl(res['r']/res['R'], 2)}")
         if "error" not in res:
             st.pyplot(Visualizer.plot_branch_development(
                 res['dev_s'], res['dev_h'], res['branch_circ'], res['hole_u'], res['hole_a']),
@@ -2206,15 +2237,15 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 with st.container(border=True):
                     st.markdown(f"**Ergebnis — DN {dn_v}, Achswinkel {ang_v}°**")
                     m1, m2, m3 = st.columns(3)
-                    m1.metric("Gehrungswinkel je Rohr", f"{rv['miter_angle']:.1f}°")
-                    m2.metric("Rohr-Umfang", f"{rv['circ']:.1f} mm")
-                    m3.metric("Abtrag Ferse→Zunge", f"{rv['h_peak']:.1f} mm")
+                    m1.metric("Gehrungswinkel je Rohr", f"{zahl(rv['miter_angle'], 1)}°")
+                    m2.metric("Rohr-Umfang", f"{zahl(rv['circ'], 1)} mm")
+                    m3.metric("Abtrag Ferse→Zunge", f"{zahl(rv['h_peak'], 1)} mm")
                     st.caption("Bei gleichem Ø ist der Schnitt **eben** (reine Gehrung). "
                                "Beide Rohre werden identisch geschnitten.")
         if "error" not in rv:
             st.pyplot(Visualizer.plot_template_curve(
                 rv['dev_s'], rv['dev_h'], rv['circ'],
-                f"Gehrungs-Schablone · {rv['miter_angle']:.1f}°"), width="stretch")
+                f"Gehrungs-Schablone · {zahl(rv['miter_angle'], 1)}°"), width="stretch")
             _anreiss_tabelle(pd.DataFrame(rv['stations']), "druck_verschneidung", 260)
     # ---------------------------------------------- Passstück 3D ----------
     if fall == "passstueck":
@@ -2235,6 +2266,13 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 dz = st.number_input("Höhe ΔZ", value=400.0, step=10.0, key="pass_dz")
                 elb = st.number_input("Bogenwinkel (°)", value=45.0, min_value=1.0, max_value=89.0,
                                       step=0.5, key="pass_winkel")
+                # Ohne Nennweite gab es hier keine Saegelaenge, nur den
+                # Rohrweg Mitte-Mitte. Den Vorbau musste man sich von einer
+                # anderen Seite holen und zweimal von Hand abziehen - an der
+                # Saege, auf dem Handy. Das ist genau die Rechnung, bei der
+                # ein Rohr zu lang wird.
+                dn_pass = st.selectbox("Nennweite", df['DN'], index=5,
+                                       key="pass_dn")
         sp = calc.calculate_spool_3d(dx, dy, dz, elb)
         with c_out:
             if "error" in sp:
@@ -2243,17 +2281,17 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 with st.container(border=True):
                     st.markdown("**Ergebnis**")
                     m1, m2 = st.columns(2)
-                    m1.metric("Wahrer Achsversatz", f"{sp['true_offset']:.1f} mm")
-                    m2.metric("Raumdiagonale", f"{sp['space_diag']:.1f} mm")
+                    m1.metric("Wahrer Achsversatz", f"{zahl(sp['true_offset'], 1)} mm")
+                    m2.metric("Raumdiagonale", f"{zahl(sp['space_diag'], 1)} mm")
                     if sp.get("straight"):
                         st.success("Anschlüsse fluchten – gerades Passstück genügt.")
                     else:
                         m3, m4 = st.columns(2)
-                        m3.metric("Rohrweg Mitte-Mitte", f"{sp['travel']:.1f} mm")
-                        m4.metric("Verdrehung (Roll)", f"{sp['roll_angle']:.1f}°")
-                        st.caption(f"Baulänge in Laufrichtung {sp['run']:.1f} mm; "
-                                   f"verbleibende gerade Länge auf ΔX ≈ {_glatt(sp['run_vs_dx']):.1f} mm. "
-                                   f"Zwei Bögen à {sp['elbow_deg']:.0f}°.")
+                        m3.metric("Rohrweg Mitte-Mitte", f"{zahl(sp['travel'], 1)} mm")
+                        m4.metric("Verdrehung (Roll)", f"{zahl(sp['roll_angle'], 1)}°")
+                        st.caption(f"Baulänge in Laufrichtung {zahl(sp['run'], 1)} mm; "
+                                   f"verbleibende gerade Länge auf ΔX ≈ {zahl(_glatt(sp['run_vs_dx']), 1)} mm. "
+                                   f"Zwei Bögen à {zahl(sp['elbow_deg'], 0)}°.")
                         if sp['run_vs_dx'] < -MASS_TOLERANZ:
                             st.warning("⚠️ Die zwei Bögen brauchen mehr Baulänge, als ΔX hergibt "
                                        "(verbleibende Länge negativ). Steileren Bogenwinkel wählen "
@@ -2261,6 +2299,26 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                         elif _glatt(sp['run_vs_dx']) == 0.0:
                             st.success("Geht genau auf – die zwei Bögen füllen ΔX "
                                        "vollständig aus, kein gerades Rohr dazwischen.")
+
+                        # Saegelaenge: Rohrweg minus Vorbau an beiden Enden.
+                        vorbau_p = calc.calculate_bend_details(
+                            int(dn_pass), elb)["vorbau"]
+                        saege_p = sp['travel'] - 2.0 * vorbau_p
+                        st.metric("Sägelänge", f"{zahl(saege_p, 1)} mm")
+                        st.caption(
+                            f"Rohrweg {zahl(sp['travel'], 1)} mm minus 2 × "
+                            f"Vorbau {zahl(vorbau_p, 1)} mm (DN {int(dn_pass)}, "
+                            f"{zahl(elb, 1)}°). Richtwert – Vorbau am "
+                            "gelieferten Bogen nachmessen.")
+                        if saege_p < -MASS_TOLERANZ:
+                            st.warning("⚠️ Negative Sägelänge – die beiden Bögen "
+                                       "stoßen zusammen. Steileren Bogenwinkel "
+                                       "wählen oder den Versatz anders aufteilen.")
+                        elif _glatt(saege_p) == 0.0:
+                            st.info("Die Bögen stoßen direkt aneinander – "
+                                    "kein Zwischenrohr, nur eine Naht.")
+                        elif st.button("➡️ An Säge", key="btn_pass_saw"):
+                            _an_saege(saege_p)
                 if not sp.get("straight"):
                     # **Nicht** dx an die 3D-Ansicht geben, sondern den
                     # Bogenlauf: beide Zeichnungen beschriften ihre
@@ -2298,12 +2356,12 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                     st.error(r["error"])
                 else:
                     m1, m2, m3 = st.columns(3)
-                    m1.metric("N\u00f6tiger Winkel", "%.2f\u00b0" % r['angle'])
-                    m2.metric("S\u00e4gel\u00e4nge", "%.1f mm" % r['cut_length'])
-                    m3.metric("Rohrweg", "%.1f mm" % r['hypotenuse'])
-                    st.info("Z-Ma\u00df je Bogen %.1f mm \u2013 das zieht an "
+                    m1.metric("N\u00f6tiger Winkel", zahl(r['angle'], 2) + "\u00b0")
+                    m2.metric("S\u00e4gel\u00e4nge", zahl(r['cut_length'], 1, "mm"))
+                    m3.metric("Rohrweg", zahl(r['hypotenuse'], 1, "mm"))
+                    st.info("Z-Ma\u00df je Bogen %s \u2013 das zieht an "
                             "jeder Ecke vom Nachbarrohr ab."
-                            % r['z_mass_single'])
+                            % zahl(r['z_mass_single'], 1, "mm"))
                     if r['std_delta'] < 0.05:
                         st.success("Das ist genau ein %g\u00b0-Bogen \u2013 "
                                    "Formteil aus dem Regal, nichts "
@@ -2311,17 +2369,15 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                     else:
                         st.warning(
                             "Kein Standardwinkel. N\u00e4chster w\u00e4re "
-                            "%g\u00b0 (%.2f\u00b0 daneben) \u2013 daf\u00fcr "
+                            "%g\u00b0 (%s\u00b0 daneben) \u2013 daf\u00fcr "
                             "br\u00e4uchte es %.0f mm Länge statt %.0f mm. "
                             "Sonst Bogen schneiden."
-                            % (r['std_angle'], r['std_delta'],
+                            % (r['std_angle'], zahl(r['std_delta'], 2),
                                r['run_fuer_std'], r['run']))
                     if r.get("warnung"):
                         st.error("\u26a0\ufe0f " + r["warnung"])
                     if st.button("\u27a1\ufe0f An S\u00e4ge", key="btn_ef_saw"):
-                        st.session_state.active_tab = "\U0001FA9A Smarte S\u00e4ge"
-                        st.session_state.transfer_cut_length = r['cut_length']
-                        st.rerun()
+                        _an_saege(r['cut_length'])
                     # Winkel und Rohrweg mitgeben: bei **diesem** Rechner
                     # ist der Winkel das Ergebnis - ihn in der Zeichnung
                     # wegzulassen war Unsinn.
@@ -2354,8 +2410,8 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
             if 'calc_res_e90' in st.session_state:
                 r = st.session_state.calc_res_e90
                 m1, m2 = st.columns(2)
-                m1.metric("S\u00e4gel\u00e4nge Zwischenrohr",
-                          "%.1f mm" % r['cut_length'])
+                m1.metric("S\u00e4gel\u00e4nge", zahl(r['cut_length'], 1, "mm"))
+                m1.caption("das Zwischenrohr zwischen den beiden 90ern")
                 m2.metric("Mindestversatz", "%.0f mm" % r['minimum'])
                 st.info("Zwei 90er, Z-Ma\u00df je Bogen %.0f mm. In "
                         "Laufrichtung kostet das gar nichts \u2013 daf\u00fcr "
@@ -2364,9 +2420,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 if r.get("warnung"):
                     st.error("\u26a0\ufe0f " + r["warnung"])
                 elif st.button("\u27a1\ufe0f An S\u00e4ge", key="btn_e90_saw"):
-                    st.session_state.active_tab = "\U0001FA9A Smarte S\u00e4ge"
-                    st.session_state.transfer_cut_length = r['cut_length']
-                    st.rerun()
+                    _an_saege(r['cut_length'])
 
     # ------------------------------- Verdrehte Etage, Winkel gesucht --------
     if fall == "etage_rolling_fest":
@@ -2398,27 +2452,26 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                     st.error(r["error"])
                 else:
                     m1, m2, m3 = st.columns(3)
-                    m1.metric("N\u00f6tiger Winkel", "%.2f\u00b0" % r['angle'])
-                    m2.metric("Verdrehung", "%.1f\u00b0" % r['roll_angle'])
-                    m3.metric("S\u00e4gel\u00e4nge", "%.1f mm" % r['cut_length'])
-                    st.info("Wahrer Versatz %.1f mm, Raumdiagonale %.1f mm, "
-                            "Z-Ma\u00df je Bogen %.1f mm. Verdrehung 0\u00b0 = "
+                    m1.metric("N\u00f6tiger Winkel", zahl(r['angle'], 2) + "\u00b0")
+                    m2.metric("Verdrehung", zahl(r['roll_angle'], 1) + "\u00b0")
+                    m3.metric("S\u00e4gel\u00e4nge", zahl(r['cut_length'], 1, "mm"))
+                    st.info("Wahrer Versatz %s, Raumdiagonale %s, "
+                            "Z-Ma\u00df je Bogen %s. Verdrehung 0\u00b0 = "
                             "rein nach oben, 90\u00b0 = rein zur Seite."
-                            % (r['true_offset'], r['hypotenuse'],
-                               r['z_mass_single']))
+                            % (zahl(r['true_offset'], 1, "mm"),
+                               zahl(r['hypotenuse'], 1, "mm"),
+                               zahl(r['z_mass_single'], 1, "mm")))
                     if r['std_delta'] < 0.05:
                         st.success("Das ist genau ein %g\u00b0-Bogen."
                                    % r['std_angle'])
                     else:
                         st.warning("Kein Standardwinkel \u2013 n\u00e4chster "
-                                   "w\u00e4re %g\u00b0 (%.2f\u00b0 daneben)."
-                                   % (r['std_angle'], r['std_delta']))
+                                   "w\u00e4re %g\u00b0 (%s\u00b0 daneben)."
+                                   % (r['std_angle'], zahl(r['std_delta'], 2)))
                     if r.get("warnung"):
                         st.error("\u26a0\ufe0f " + r["warnung"])
                     if st.button("\u27a1\ufe0f An S\u00e4ge", key="btn_rf_saw"):
-                        st.session_state.active_tab = "\U0001FA9A Smarte S\u00e4ge"
-                        st.session_state.transfer_cut_length = r['cut_length']
-                        st.rerun()
+                        _an_saege(r['cut_length'])
                     st.pyplot(Visualizer.plot_rolling_offset_3d_room(
                         r['seite'], r['run'], r['hoehe']), width="stretch")
 
@@ -2451,7 +2504,8 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                     st.error(r["error"])
                 else:
                     st.markdown("**Abtrag ab der vorhandenen Stirnfl\u00e4che "
-                                "\u2013 %.1f\u00b0 kommen weg**" % r['weg_winkel'])
+                                "\u2013 %s\u00b0 kommen weg**"
+                                % zahl(r['weg_winkel'], 1))
                     m1, m2, m3 = st.columns(3)
                     m1.metric("R\u00fccken (au\u00dfen)",
                               "%.0f mm" % r['ab_ruecken'])
@@ -2504,16 +2558,17 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 m1.metric("Leer", "%.0f kg" % r['total_steel'])
                 m2.metric("Wassergef\u00fcllt", "%.0f kg" % r['total_filled'])
                 m3, m4 = st.columns(2)
-                m3.metric("je Meter", "%.1f kg/m" % r['kg_per_m_steel'])
+                m3.metric("je Meter", zahl(r['kg_per_m_steel'], 1, "kg/m"))
                 m4.metric("Inhalt", "%.0f l" % r['volume_l'])
-                st.caption("DN %d, Au\u00dfendurchmesser %.1f mm, Wand %.1f mm, "
+                st.caption("DN %d, Au\u00dfendurchmesser %s, Wand %s, "
                            "L\u00e4nge %.0f mm. Gerechnet mit 7850 kg/m\u00b3 "
                            "Stahl und 1000 kg/m\u00b3 Wasser \u2013 Richtwert "
                            "f\u00fcr Kran und B\u00f6cke, kein Wiegeschein."
-                           % (r['dn'], r['da'], r['wand'], r['laenge']))
+                           % (r['dn'], zahl(r['da'], 1, "mm"),
+                              zahl(r['wand'], 1, "mm"), r['laenge']))
 
 
-ALL_TABS = ["🪚 Smarte Säge", "🧭 Rohrfolge-Skizze", "📐 Geometrie", "🧮 Rechner",
+ALL_TABS = [TAB_SAEGE, "🧭 Rohrfolge-Skizze", "📐 Geometrie", "🧮 Rechner",
             "📚 Smart Data"]
 
 
@@ -2590,6 +2645,13 @@ def main():
         elif st.session_state.speicher_versuche < 3:
             st.rerun()                        # eine Runde warten
 
+    # Zettel von "An Saege" einloesen - muss VOR st.pills passieren, sonst
+    # laesst Streamlit den Schluessel nicht mehr umsetzen.
+    _sprung = st.session_state.pop("springe_zu", None)
+    if _sprung in tabs:
+        st.session_state.active_tab = _sprung
+        st.session_state.nav_pills = _sprung
+
     if st.session_state.active_tab not in tabs:
         st.session_state.active_tab = tabs[0]
 
@@ -2611,7 +2673,7 @@ def main():
         st.rerun()
     st.divider()
 
-    if st.session_state.active_tab == "🪚 Smarte Säge":
+    if st.session_state.active_tab == TAB_SAEGE:
         render_smart_saw(calc, df_pipe, dn, pn)
     elif st.session_state.active_tab == "🧭 Rohrfolge-Skizze":
         render_spool(calc, df_pipe, dn, pn)

@@ -30,7 +30,7 @@ HELP = {
             "Typ / DN / Anzahl / Winkel": "Bauteil, das mitgerechnet wird (Bogen, Flansch, T-Stück, Reduzierung). DN = Größe, Anzahl = Stückzahl, Winkel nur beim Bogen (90° = Standard-BA3). \"Bauteil dazu\" nimmt es in die Abzugsliste auf.",
         },
         "result": (
-            "Sägelänge (Z) = das Maß, auf das das gerade Rohr gesägt wird. "
+            "Sägelänge = das Maß, auf das das gerade Rohr gesägt wird. "
             "\"Negativmaß\" bedeutet: die Bauteile sind länger als das Sollmaß – so nicht "
             "baubar. Optional lassen sich Schweißnaht-Schrumpfung kompensieren und der "
             "Verschnitt auf Stangenlängen minimieren."
@@ -163,10 +163,11 @@ HELP = {
             "Fittings (°)": "Winkel der beiden Bögen, üblich 45°.",
         },
         "result": (
-            "Zuschnitt (Rohr) = Sägelänge des Passstücks zwischen den Bögen. "
+            "Sägelänge = das Maß, auf das das Passstück zwischen den Bögen "
+            "gesägt wird. "
             "Etagenlänge = schräges Achsmaß Bogenmitte–Bogenmitte. "
-            "Benötigter Platz = Baulänge in Laufrichtung. \"An Säge\" übernimmt den "
-            "Zuschnitt in die Smarte Säge."
+            "Benötigter Platz = Baulänge in Laufrichtung. \"An Säge\" übernimmt die "
+            "Sägelänge in die Smarte Säge."
         ),
     },
     "geo_3d": {
@@ -182,7 +183,7 @@ HELP = {
             "Fitting Typ (°)": "Winkel der verwendeten Bögen (z. B. 45°).",
         },
         "result": (
-            "Zuschnitt (Rohr) = Sägelänge des schrägen Passstücks. "
+            "Sägelänge = das Maß, auf das das schräge Passstück gesägt wird. "
             "Rohrweg (Mitte) = Achsmaß der Schräge. "
             "Benötigte Baulänge (Run) = Länge in Laufrichtung. "
             "Verdrehung (Roll) = um welchen Winkel die Bögen aus der Senkrechten "
@@ -305,8 +306,15 @@ HELP = {
             "Länge ΔX": "Abstand in Richtung der ersten Rohrachse.",
             "Seite ΔY / Höhe ΔZ": "Seitlicher und höhenmäßiger Versatz des zweiten Anschlusses.",
             "Bogenwinkel": "Winkel der verwendeten Bögen (z. B. 45°).",
+            "Nennweite": "Rohrgröße (DN). Bestimmt den Bogenradius und damit den Vorbau, der von der Sägelänge abgeht.",
         },
-        "result": "Wahrer Achsversatz, Raumdiagonale, Rohrweg Mitte-Mitte, Verdrehung (Roll) und die verbleibende gerade Länge.",
+        "result": (
+            "Wahrer Achsversatz, Raumdiagonale, Rohrweg Mitte-Mitte, Verdrehung "
+            "(Roll) und die verbleibende gerade Länge. **Sägelänge** = Rohrweg "
+            "minus der Vorbau an beiden Enden – das Maß, auf das gesägt wird. "
+            "Der Vorbau ist ein Richtwert aus der Tabelle; am gelieferten Bogen "
+            "nachmessen."
+        ),
     },
 
     "geo_etage_fest": {
