@@ -84,7 +84,7 @@ HELP = {
                 "Geometrie-Bereich, nur als Bauteil in der Kette. In der Skizze "
                 "spannt die **schraffierte Fläche** die Versatzebene auf; die "
                 "drei Werte stehen als Block daneben – **H** Höhe, **S** Seite, "
-                "**L** Lauf – waagerecht und beieinander, nicht schräg an den "
+                "**L** Länge – waagerecht und beieinander, nicht schräg an den "
                 "einzelnen Schenkeln.",
             "Werkstoff / Schedule": "Stehen in der Stückliste und im Titelblock. "
                 "Die Wanddicke kommt aus ASME B36.10M und gilt nur für Rohr, "
@@ -302,7 +302,7 @@ HELP = {
             "zwei gleichen Bögen (Rolling Offset)."
         ),
         "fields": {
-            "Lauf ΔX": "Abstand in Richtung der ersten Rohrachse.",
+            "Länge ΔX": "Abstand in Richtung der ersten Rohrachse.",
             "Seite ΔY / Höhe ΔZ": "Seitlicher und höhenmäßiger Versatz des zweiten Anschlusses.",
             "Bogenwinkel": "Winkel der verwendeten Bögen (z. B. 45°).",
         },
@@ -312,7 +312,7 @@ HELP = {
     "geo_etage_fest": {
         "title": "Etage mit festem Einbaumaß",
         "what": (
-            "Die Umkehrung der 2D-Etage: Versatz **und** Lauf stehen fest, gesucht "
+            "Die Umkehrung der 2D-Etage: Versatz **und** Länge stehen fest, gesucht "
             "ist der Winkel. Auf der Baustelle der häufigere Fall – der Anschluss "
             "sitzt, wo er sitzt, und der Platz dazwischen ist auch vorgegeben. Die "
             "Rechnung sagt, welcher Bogen das trifft und ob ein Formteil aus dem "
@@ -326,7 +326,7 @@ HELP = {
         "result": (
             "Nötiger Bogenwinkel, Rohrweg (Ecke bis Ecke), Z-Maß je Bogen und "
             "die Sägelänge des Schrägrohrs. Dazu der nächstliegende Standard"
-            "winkel und welcher Lauf dafür nötig wäre – die Zahl, mit der man "
+            "winkel und welche Länge dafür nötig wäre – die Zahl, mit der man "
             "zum Planer geht."
         ),
     },
@@ -356,7 +356,7 @@ HELP = {
         "title": "Verdrehte Etage mit festem Einbaumaß",
         "what": (
             "Wie die Etage mit festem Einbaumaß, nur im Raum: Höhe, Seite und "
-            "Lauf stehen fest, gesucht sind Bogenwinkel und Verdrehung. Der wahre "
+            "Länge stehen fest, gesucht sind Bogenwinkel und Verdrehung. Der wahre "
             "Versatz ist die Diagonale aus Höhe und Seite – erst die geht in den "
             "Winkel ein, nicht die beiden Einzelmaße."
         ),

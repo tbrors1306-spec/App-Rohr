@@ -103,7 +103,7 @@ class TestNeueRechnungen(unittest.TestCase):
             cls.calc = PipeCalculator(pd.DataFrame(json.load(f)))
 
     def test_festes_einbaumass_ist_die_umkehrung_der_etage(self):
-        """Winkel aus Versatz und Lauf - und derselbe Winkel vorne rein
+        """Winkel aus Versatz und Laenge - und derselbe Winkel vorne rein
         muss wieder dieselbe Saegelaenge ergeben. Sonst rechnen die beiden
         Kacheln aneinander vorbei und man traut keiner von beiden."""
         hin = self.calc.calculate_2d_offset_fixed(300, 800.0, 800.0)
@@ -115,7 +115,7 @@ class TestNeueRechnungen(unittest.TestCase):
                                places=6)
 
     def test_festes_einbaumass_nennt_den_lauf_fuer_den_standardwinkel(self):
-        """Die Zahl, mit der man zum Planer geht: 'gib mir X mm Lauf,
+        """Die Zahl, mit der man zum Planer geht: 'gib mir X mm Laenge,
         dann passt ein 45er aus dem Regal'."""
         r = self.calc.calculate_2d_offset_fixed(300, 800.0, 1200.0)
         self.assertLess(r["angle"], 45.0)

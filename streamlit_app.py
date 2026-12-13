@@ -1208,7 +1208,7 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
         "Mass direkt neben sich: von der Rohrachse bis zu seinem Ende. "
         "Beim **Versprung** spannt die schraffierte Flaeche den Versatz auf; "
         "die drei Werte stehen als Block daneben: **H** = Hoehe, **S** = Seite, "
-        "**L** = Lauf. Beschriftungen weichen einander aus - es ueberschneidet "
+        "**L** = Länge. Beschriftungen weichen einander aus - es ueberschneidet "
         "sich nichts. "
         "Die Kompassrose zeigt, wo N/O/S/W liegen."
     )
@@ -1726,13 +1726,13 @@ GEO_FAELLE = [
         ("etage_2bogen", "etage_2bogen", "Etage aus zwei Bögen",
          "Winkel gibst du vor"),
         ("etage_festmass", "etage_festmass", "Etage, festes Maß",
-         "Lauf steht fest, Winkel gesucht"),
+         "Länge steht fest, Winkel gesucht"),
         ("etage_90", "etage_90", "Vollversatz 90°",
-         "zwei 90er, kein Lauf"),
+         "zwei 90er, keine Länge"),
         ("etage_rolling", "etage_rolling", "Verdrehte Etage",
          "Höhe und Seite zugleich"),
         ("etage_rolling_fest", "etage_rolling_fest",
-         "Verdreht, festes Maß", "Höhe, Seite und Lauf stehen fest"),
+         "Verdreht, festes Maß", "Höhe, Seite und Länge stehen fest"),
         ("passstueck", "passstueck", "Passstück 3D",
          "zwei Punkte im Raum"),
     ]),
@@ -2257,7 +2257,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 # Speicher - es waren also dieselben Felder: was man hier
                 # eintippte, stand danach als Startkoordinate in der
                 # Nahtliste der Skizze, und umgekehrt.
-                dx = st.number_input("Lauf ΔX (entlang Rohrachse 1)", value=800.0, step=10.0, key="pass_dx")
+                dx = st.number_input("Länge ΔX (entlang Rohrachse 1)", value=800.0, step=10.0, key="pass_dx")
                 dy = st.number_input("Seite ΔY", value=300.0, step=10.0, key="pass_dy")
                 dz = st.number_input("Höhe ΔZ", value=400.0, step=10.0, key="pass_dz")
                 elb = st.number_input("Bogenwinkel (°)", value=45.0, min_value=1.0, max_value=89.0,
@@ -2306,7 +2306,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                     off_ef = st.number_input("Versatz [mm]", value=800.0,
                                              min_value=0.1, step=10.0,
                                              key="ef_off")
-                    lauf_ef = st.number_input("Lauf [mm]", value=1200.0,
+                    lauf_ef = st.number_input("Länge [mm]", value=1200.0,
                                               min_value=0.1, step=10.0,
                                               key="ef_lauf")
                     ok_ef = st.form_submit_button("Berechnen \U0001F680",
@@ -2336,7 +2336,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                         st.warning(
                             "Kein Standardwinkel. N\u00e4chster w\u00e4re "
                             "%g\u00b0 (%.2f\u00b0 daneben) \u2013 daf\u00fcr "
-                            "br\u00e4uchte es %.0f mm Lauf statt %.0f mm. "
+                            "br\u00e4uchte es %.0f mm Länge statt %.0f mm. "
                             "Sonst Bogen schneiden."
                             % (r['std_angle'], r['std_delta'],
                                r['run_fuer_std'], r['run']))
@@ -2346,8 +2346,12 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                         st.session_state.active_tab = "\U0001FA9A Smarte S\u00e4ge"
                         st.session_state.transfer_cut_length = r['cut_length']
                         st.rerun()
-                    st.pyplot(Visualizer.plot_2d_offset(r['run'], r['offset']),
-                              width="stretch")
+                    # Winkel und Rohrweg mitgeben: bei **diesem** Rechner
+                    # ist der Winkel das Ergebnis - ihn in der Zeichnung
+                    # wegzulassen war Unsinn.
+                    st.pyplot(Visualizer.plot_2d_offset(
+                        r['run'], r['offset'], rohrweg=r['hypotenuse'],
+                        winkel=r['angle']), width="stretch")
 
     # ------------------------------------------------- Vollversatz 90 Grad ---
     if fall == "etage_90":
@@ -2401,7 +2405,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                                            step=10.0, key="rf_h")
                     s_rf = st.number_input("Seite [mm]", value=400.0,
                                            step=10.0, key="rf_s")
-                    l_rf = st.number_input("Lauf [mm]", value=1500.0,
+                    l_rf = st.number_input("Länge [mm]", value=1500.0,
                                            min_value=0.1, step=10.0,
                                            key="rf_l")
                     ok_rf = st.form_submit_button("Berechnen \U0001F680",

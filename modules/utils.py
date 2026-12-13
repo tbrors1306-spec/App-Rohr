@@ -107,7 +107,7 @@ class Visualizer:
 
         Vorher stand hier nur ein rotes Schraegstueck mit zwei duerren
         Beschriftungen ("Laenge:", "H:"). Jetzt ist es eine Skizze mit
-        Massliniern: Lauf unten, Versatz rechts, Rohrweg am Schraegen,
+        Massliniern: Laenge unten, Versatz rechts, Rohrweg am Schraegen,
         Winkel in der Ecke. Alles in Millimeter ohne Nachkomma - auf
         der Trasse liest man keine Zehntel von einer Skizze ab.
         """
@@ -148,7 +148,7 @@ class Visualizer:
                               ec="none", alpha=0.95))
 
         weit = lang * 0.13
-        mass((0, 0), (run, 0), "Lauf %.0f mm" % abs(run), -weit)
+        mass((0, 0), (run, 0), "Länge %.0f mm" % abs(run), -weit)
         mass((run, 0), (run, offset), "%s %.0f mm" % (hoch, abs(offset)),
              -weit)
         if rohrweg:
@@ -169,7 +169,7 @@ class Visualizer:
 
         # Bildrand von Hand setzen. Der automatische richtet sich nur
         # nach dem Rohr - die Masslinien liegen weiter aussen und
-        # wurden abgeschnitten: beim flachen Versprung stand "Lauf
+        # wurden abgeschnitten: beim flachen Versprung stand "Laenge
         # 1386 mm" ohne Pfeil darueber da.
         ax.set_aspect("equal", adjustable="box")
         ax.set_xlim(-vor - weit * 1.3, run + vor + weit * 3.4)
@@ -477,7 +477,7 @@ class Visualizer:
         """Der Versprung im Raum, mit dem Finger drehbar (Plotly).
 
         **Massstabstreu.** Vorher stand hier aspectmode="cube" und auf
-        allen drei Achsen derselbe Bereich - Seite 300, Lauf 500 und
+        allen drei Achsen derselbe Bereich - Seite 300, Laenge 500 und
         Hoehe 400 wurden also gleich lang gezeichnet. Die Form im Bild
         hatte mit dem echten Versprung nichts zu tun. Jetzt steht da
         aspectmode="data": was laenger ist, ist auch laenger.
@@ -508,7 +508,7 @@ class Visualizer:
         # Beschriftung in der Mitte jedes Teilstuecks
         beschr = []
         for a, b, txt in ((ecken[0], ecken[1], "Seite %.0f" % abs(roll)),
-                          (ecken[1], ecken[2], "Lauf %.0f" % run_length),
+                          (ecken[1], ecken[2], "Länge %.0f" % run_length),
                           (ecken[2], ecken[3], "H\u00f6he %.0f" % abs(set_val))):
             if abs(sum(b) - sum(a)) < 1e-9:
                 continue                      # Teilmass ist null
@@ -548,7 +548,7 @@ class Visualizer:
         fig.update_layout(
             scene=dict(
                 xaxis=dict(title=_titel("Seite (mm)"), **achse),
-                yaxis=dict(title=_titel("Lauf (mm)"), **achse),
+                yaxis=dict(title=_titel("Länge (mm)"), **achse),
                 zaxis=dict(title=_titel("H\u00f6he (mm)"), **achse),
                 aspectmode="data",
                 camera=dict(eye=dict(x=1.5, y=-1.7, z=0.9))),

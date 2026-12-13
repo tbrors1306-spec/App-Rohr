@@ -26,8 +26,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from modules.utils import Visualizer, PLOTLY_AVAILABLE   # noqa: E402
 
 
-# Lauf, Versatz, Rohrweg, Winkel - vom steilen bis zum flachen Fall,
-# dazu die Grenzfaelle: ohne Lauf (senkrecht) und ohne Versatz (gerade).
+# Laenge, Versatz, Rohrweg, Winkel - vom steilen bis zum flachen Fall,
+# dazu die Grenzfaelle: ohne Laenge (senkrecht) und ohne Versatz (gerade).
 VERSPRUENGE = [
     (500.0, 500.0, 707.1, 45.0),
     (1386.0, 800.0, 1600.0, 30.0),
@@ -51,7 +51,7 @@ def test_masslinien_liegen_im_bild(lauf, versatz, rohrweg, winkel):
     """Die Masslinien liegen weiter aussen als das Rohr.
 
     Genau daran ist es schon einmal gescheitert: beim flachen
-    Versprung stand "Lauf 1386 mm" ohne Pfeil da, weil der Pfeil
+    Versprung stand "Laenge 1386 mm" ohne Pfeil da, weil der Pfeil
     ausserhalb des Bildrands lag und abgeschnitten wurde.
     """
     ax = Visualizer.plot_2d_offset(lauf, versatz, rohrweg=rohrweg,
@@ -67,7 +67,7 @@ def test_flache_skizze_nennt_die_zahlen():
     txt = " ".join(t.get_text() for t in
                    Visualizer.plot_2d_offset(800.0, 800.0, rohrweg=1131.0,
                                              winkel=45.0).axes[0].texts)
-    for erwartet in ("Lauf 800", "Versatz 800", "Rohrweg 1131", "45"):
+    for erwartet in ("Länge 800", "Versatz 800", "Rohrweg 1131", "45"):
         assert erwartet in txt, "%r fehlt in der Skizze (da steht: %s)" % (
             erwartet, txt)
 
@@ -87,7 +87,7 @@ def test_raumansicht_entsteht(seite, hoehe, lauf):
 @pytest.mark.skipif(not PLOTLY_AVAILABLE, reason="Plotly nicht installiert")
 def test_raumansicht_ist_massstabstreu():
     """Vorher stand hier aspectmode='cube' und auf allen drei Achsen
-    derselbe Bereich - Seite 300, Lauf 500 und Hoehe 400 wurden gleich
+    derselbe Bereich - Seite 300, Laenge 500 und Hoehe 400 wurden gleich
     lang gezeichnet. Ein Bild, das die Form falsch zeigt, ist
     schlimmer als gar keins."""
     fig = Visualizer.plot_rolling_offset_interactive(300.0, 400.0, 500.0)

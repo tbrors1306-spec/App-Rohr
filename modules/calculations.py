@@ -165,7 +165,7 @@ class PipeCalculator:
     def calculate_spool_3d(dx: float, dy: float, dz: float,
                            elbow_deg: float = 45.0) -> Dict[str, Any]:
         """Passstück zwischen zwei im Raum vermessenen Anschlusspunkten.
-        dx = Lauf (entlang der ersten Rohrachse), dy = Seite, dz = Höhe.
+        dx = Laenge (entlang der ersten Rohrachse), dy = Seite, dz = Höhe.
 
         Reiner Achsversatz (dy, dz) wird mit zwei gleichen Bögen (elbow_deg)
         überbrückt.  true_offset = sqrt(dy^2 + dz^2)
@@ -214,7 +214,7 @@ class PipeCalculator:
 
     def calculate_2d_offset_fixed(self, dn: int, offset: float,
                                   run: float) -> Dict[str, Any]:
-        """Etage mit festem Einbaumass: Versatz **und** Lauf stehen fest,
+        """Etage mit festem Einbaumass: Versatz **und** Laenge stehen fest,
         gesucht ist der Winkel.
 
         Die Umkehrung von `calculate_2d_offset`. Auf der Baustelle der
@@ -231,7 +231,7 @@ class PipeCalculator:
         if offset <= 0:
             return {"error": "Versatz muss groesser als 0 sein."}
         if run <= 0:
-            return {"error": "Lauf muss groesser als 0 sein - fuer Lauf 0 "
+            return {"error": "Laenge muss groesser als 0 sein - fuer Laenge 0 "
                              "ist es ein Vollversatz mit zwei 90ern."}
         winkel = math.degrees(math.atan2(offset, run))
         rad = math.radians(winkel)
@@ -242,7 +242,7 @@ class PipeCalculator:
         out = {"angle": winkel, "hypotenuse": hypotenuse, "run": run,
                "offset": offset, "z_mass_single": z_mass, "cut_length": cut,
                "std_angle": std, "std_delta": abstand,
-               # Welchen Lauf braeuchte es, damit der Standardwinkel passt?
+               # Welche Laenge braeuchte es, damit der Standardwinkel passt?
                # Das ist die Zahl, mit der man zum Planer geht.
                "run_fuer_std": offset / math.tan(math.radians(std))
                                if std < 90.0 else 0.0}
@@ -285,7 +285,7 @@ class PipeCalculator:
     def calculate_rolling_offset_fixed(self, dn: int, hoehe: float,
                                        seite: float,
                                        lauf: float) -> Dict[str, Any]:
-        """Verdrehte Etage mit festem Einbaumass: Hoehe, Seite und Lauf
+        """Verdrehte Etage mit festem Einbaumass: Hoehe, Seite und Laenge
         stehen fest, gesucht sind Bogenwinkel und Verdrehung.
 
         Dieselbe Umkehrung wie bei der flachen Etage, nur im Raum. Der
@@ -299,7 +299,7 @@ class PipeCalculator:
             return {"error": "Hoehe und Seite sind beide null - das ist "
                              "ein gerades Rohr, keine Etage."}
         if lauf <= 0:
-            return {"error": "Lauf muss groesser als 0 sein - fuer Lauf 0 "
+            return {"error": "Laenge muss groesser als 0 sein - fuer Laenge 0 "
                              "ist es ein Vollversatz mit zwei 90ern."}
         winkel = math.degrees(math.atan2(versatz, lauf))
         rad = math.radians(winkel)
