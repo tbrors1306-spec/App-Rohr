@@ -117,6 +117,93 @@ class Visualizer:
         plt.close(fig)
         return fig
     @staticmethod
+    def plot_bend_cut(radius, od, ausgang_grad, ziel_grad, masse):
+        """Anreissbild fuer einen Bogen, der gekuerzt wird.
+
+        Gezeichnet wird der Bogen in seiner eigenen Ebene, von oben auf den
+        Ruecken gesehen: drei Kreisboegen fuer Ruecken, Mitte und Bauch,
+        die vorhandene Stirnflaeche, und rot gestrichelt der Schnitt.
+
+        Die drei Zahlen stehen **im Abfallstueck**, nicht am Rest - genau
+        so misst man am Rohr: Massband an die vorhandene Stirnflaeche,
+        Mass abtragen, Koerner setzen. Steht die Zahl am Rest, misst
+        frueher oder spaeter jemand von der falschen Seite.
+        """
+        a_rad = math.radians(ausgang_grad)
+        z_rad = math.radians(ziel_grad)
+        r_a, r_m, r_i = radius + od / 2.0, radius, radius - od / 2.0
+
+        fig, ax = plt.subplots(figsize=(6.2, 5.2))
+        ax.set_aspect("equal")
+
+        def bogen(r, von, bis, **kw):
+            th = np.linspace(von, bis, 120)
+            ax.plot(r * np.cos(th), r * np.sin(th), **kw)
+            return th
+
+        # Rest (bleibt stehen) kraeftig, Abfall blass
+        for r in (r_a, r_m, r_i):
+            stil = dict(lw=2.4, color="#1e293b") if r != r_m else \
+                   dict(lw=1.0, color="#94a3b8", ls="--")
+            bogen(r, 0, z_rad, **stil)
+            stil_ab = dict(stil)
+            stil_ab["color"] = "#cbd5e1"
+            bogen(r, z_rad, a_rad, **stil_ab)
+
+        # Abfallstueck hinterlegen
+        th = np.linspace(z_rad, a_rad, 60)
+        ax.fill(np.concatenate([r_i * np.cos(th), r_a * np.cos(th[::-1])]),
+                np.concatenate([r_i * np.sin(th), r_a * np.sin(th[::-1])]),
+                color="#fee2e2", alpha=0.7, zorder=0)
+
+        # Stirnflaechen: Rest-Ende, vorhandenes Ende, Schnitt
+        for w, farbe, breite, stil in ((0.0, "#1e293b", 2.4, "-"),
+                                       (a_rad, "#1e293b", 2.4, "-"),
+                                       (z_rad, "#dc2626", 2.2, "--")):
+            ax.plot([r_i * math.cos(w), r_a * math.cos(w)],
+                    [r_i * math.sin(w), r_a * math.sin(w)],
+                    color=farbe, lw=breite, ls=stil, zorder=4)
+
+        # Die drei Masse mitten ins Abfallstueck. Leicht gegeneinander
+        # versetzt, sonst liegen die drei Zahlen bei einem flachen Schnitt
+        # uebereinander und man liest sie falsch zusammen.
+        mitte = (z_rad + a_rad) / 2.0
+        spreiz = min(0.11, (a_rad - z_rad) / 4.0)
+        for r, dw, rf, txt in (
+                (r_a, +spreiz, 1.05, "R\u00fccken %.0f" % masse["ab_ruecken"]),
+                (r_m, 0.0, 1.00, "Mitte %.0f" % masse["ab_mitte"]),
+                (r_i, -spreiz, 0.92, "Bauch %.0f" % masse["ab_bauch"])):
+            ax.annotate("", (r * math.cos(a_rad), r * math.sin(a_rad)),
+                        (r * math.cos(z_rad), r * math.sin(z_rad)),
+                        arrowprops=dict(arrowstyle="<|-|>", color="#dc2626",
+                                        lw=1.3,
+                                        connectionstyle="arc3,rad=-0.12"))
+            ax.text(r * rf * math.cos(mitte + dw),
+                    r * rf * math.sin(mitte + dw),
+                    txt, color="#991b1b", fontsize=9.5, fontweight="bold",
+                    ha="center", va="center",
+                    bbox=dict(fc="white", ec="none", pad=1.4), zorder=6)
+
+        ax.text(r_m * math.cos(a_rad) - od * 0.62,
+                r_m * math.sin(a_rad) + od * 0.10,
+                "vorhandene\nStirnfl\u00e4che", fontsize=9, color="#1e293b",
+                ha="center", va="bottom")
+        ax.text(r_m, -od * 0.12, "bleibt stehen", fontsize=9,
+                color="#1e293b", ha="center", va="top")
+
+        ax.set_title("Bogen %g\u00b0 auf %g\u00b0 k\u00fcrzen \u2013 Abtrag ab "
+                     "der vorhandenen Stirnfl\u00e4che"
+                     % (ausgang_grad, ziel_grad), fontsize=11,
+                     fontweight="bold")
+        ax.axis("off")
+        rand = r_a * 1.25
+        ax.set_xlim(-od * 1.6, rand)
+        ax.set_ylim(-od * 0.75, rand)
+        plt.tight_layout()
+        plt.close(fig)
+        return fig
+
+    @staticmethod
     def plot_rolling_offset_3d_room(roll: float, run: float, set_val: float):
         fig = plt.figure(figsize=(7, 6))
         ax = fig.add_subplot(111, projection='3d')
@@ -323,8 +410,13 @@ class Visualizer:
         return fig
 
     @staticmethod
-    def plot_rolling_offset_interactive(roll, set_val, run_length, dn):
-        """Creates interactive 3D plot using Plotly with explicit dimensions"""
+    def plot_rolling_offset_interactive(roll, set_val, run_length):
+        """Drehbare 3D-Ansicht (Plotly): Seite, Lauf, Hoehe als Wuerfel.
+
+        Hatte frueher noch einen Parameter `dn`, der nirgends benutzt
+        wurde - eine Falle fuer jeden, der die Funktion spaeter aufruft
+        und denkt, die Nennweite wuerde etwas bewirken.
+        """
         if not PLOTLY_AVAILABLE:
             return None
             

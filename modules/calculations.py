@@ -201,6 +201,172 @@ class PipeCalculator:
         z_mass = r * math.tan(rad / 2)
         return {"hypotenuse": hypotenuse, "run": run, "z_mass_single": z_mass, "cut_length": hypotenuse - (2*z_mass), "offset": offset, "angle": angle}
         
+    # Standardwinkel, die als Formteil im Regal liegen. Wird ein Winkel
+    # gerechnet, der knapp daneben liegt, ist der Hinweis darauf mehr wert
+    # als die dritte Nachkommastelle: ein 44,8-Grad-Bogen muss geschnitten
+    # werden, ein 45er nicht.
+    STD_WINKEL = (11.25, 15.0, 22.5, 30.0, 45.0, 60.0, 90.0)
+
+    def _naechster_std(self, winkel: float):
+        """Naechstliegender Standardwinkel und der Abstand dorthin."""
+        best = min(self.STD_WINKEL, key=lambda w: abs(w - winkel))
+        return best, abs(best - winkel)
+
+    def calculate_2d_offset_fixed(self, dn: int, offset: float,
+                                  run: float) -> Dict[str, Any]:
+        """Etage mit festem Einbaumass: Versatz **und** Lauf stehen fest,
+        gesucht ist der Winkel.
+
+        Die Umkehrung von `calculate_2d_offset`. Auf der Baustelle der
+        haeufigere Fall: der Anschluss sitzt, wo er sitzt, und der Platz
+        dazwischen ist auch vorgegeben - man kann sich den Winkel nicht
+        aussuchen. Dann will man wissen, ob ein Formteil aus dem Regal
+        passt oder ob geschnitten werden muss.
+
+        offset = Versatz quer zur Laufrichtung (Ecke zu Ecke)
+        run    = Lauf in Laufrichtung (Ecke zu Ecke)
+        """
+        row = self.get_row(dn)
+        r = float(row['Radius_BA3'])
+        if offset <= 0:
+            return {"error": "Versatz muss groesser als 0 sein."}
+        if run <= 0:
+            return {"error": "Lauf muss groesser als 0 sein - fuer Lauf 0 "
+                             "ist es ein Vollversatz mit zwei 90ern."}
+        winkel = math.degrees(math.atan2(offset, run))
+        rad = math.radians(winkel)
+        hypotenuse = math.hypot(offset, run)
+        z_mass = r * math.tan(rad / 2)
+        cut = hypotenuse - 2 * z_mass
+        std, abstand = self._naechster_std(winkel)
+        out = {"angle": winkel, "hypotenuse": hypotenuse, "run": run,
+               "offset": offset, "z_mass_single": z_mass, "cut_length": cut,
+               "std_angle": std, "std_delta": abstand,
+               # Welchen Lauf braeuchte es, damit der Standardwinkel passt?
+               # Das ist die Zahl, mit der man zum Planer geht.
+               "run_fuer_std": offset / math.tan(math.radians(std))
+                               if std < 90.0 else 0.0}
+        if cut <= 0:
+            out["warnung"] = ("Die beiden Boegen stossen zusammen - bei "
+                              "DN %d und %.1f Grad braucht es mindestens "
+                              "%.0f mm Rohrweg, vorhanden sind %.0f mm."
+                              % (dn, winkel, 2 * z_mass, hypotenuse))
+        return out
+
+    def calculate_full_offset_90(self, dn: int, offset: float,
+                                 luft: float = 0.0) -> Dict[str, Any]:
+        """Vollversatz: der Sprung wird mit **zwei 90-Grad-Boegen**
+        ueberbrueckt, die Leitung laeuft danach parallel weiter.
+
+        Der Grenzfall der Etage - 90 Grad statt eines schraegen Winkels.
+        Lauf null, also gar kein Platz in Laufrichtung noetig; dafuer
+        frisst der Versatz zweimal den vollen Bogenradius.
+
+        Praktisch ist vor allem die Mindestangabe: unter 2 x R plus Luft
+        stossen die beiden Boegen zusammen, da hilft kein Rechnen mehr.
+        """
+        row = self.get_row(dn)
+        r = float(row['Radius_BA3'])
+        # tan(45 Grad) = 1, darum ist das Z-Mass hier genau der Radius.
+        z_mass = r
+        minimum = 2 * z_mass + luft
+        cut = offset - 2 * z_mass
+        out = {"offset": offset, "angle": 90.0, "hypotenuse": offset,
+               "run": 0.0, "z_mass_single": z_mass, "cut_length": cut,
+               "minimum": minimum, "luft": luft}
+        if offset < minimum:
+            out["warnung"] = ("Versatz zu klein: bei DN %d stossen zwei "
+                              "90er unter %.0f mm zusammen (2 x Radius "
+                              "%.0f mm%s)."
+                              % (dn, minimum, r,
+                                 " plus %.0f mm Luft" % luft if luft else ""))
+        return out
+
+    def calculate_rolling_offset_fixed(self, dn: int, hoehe: float,
+                                       seite: float,
+                                       lauf: float) -> Dict[str, Any]:
+        """Verdrehte Etage mit festem Einbaumass: Hoehe, Seite und Lauf
+        stehen fest, gesucht sind Bogenwinkel und Verdrehung.
+
+        Dieselbe Umkehrung wie bei der flachen Etage, nur im Raum. Der
+        wahre Versatz ist die Diagonale aus Hoehe und Seite - erst der
+        geht in den Winkel ein, nicht die beiden Einzelmasse.
+        """
+        row = self.get_row(dn)
+        r = float(row['Radius_BA3'])
+        versatz = math.hypot(hoehe, seite)
+        if versatz <= 0:
+            return {"error": "Hoehe und Seite sind beide null - das ist "
+                             "ein gerades Rohr, keine Etage."}
+        if lauf <= 0:
+            return {"error": "Lauf muss groesser als 0 sein - fuer Lauf 0 "
+                             "ist es ein Vollversatz mit zwei 90ern."}
+        winkel = math.degrees(math.atan2(versatz, lauf))
+        rad = math.radians(winkel)
+        raumdiagonale = math.hypot(versatz, lauf)
+        z_mass = r * math.tan(rad / 2)
+        cut = raumdiagonale - 2 * z_mass
+        # Dieselbe Zaehlweise wie in calculate_spool_3d: 0 Grad = rein
+        # nach oben, 90 Grad = rein zur Seite.
+        verdrehung = math.degrees(math.atan2(seite, hoehe))
+        std, abstand = self._naechster_std(winkel)
+        out = {"angle": winkel, "roll_angle": verdrehung,
+               "true_offset": versatz, "hypotenuse": raumdiagonale,
+               "run": lauf, "hoehe": hoehe, "seite": seite,
+               "z_mass_single": z_mass, "cut_length": cut,
+               "std_angle": std, "std_delta": abstand}
+        if cut <= 0:
+            out["warnung"] = ("Die beiden Boegen stossen zusammen - noetig "
+                              "waeren mindestens %.0f mm Rohrweg, "
+                              "vorhanden sind %.0f mm."
+                              % (2 * z_mass, raumdiagonale))
+        return out
+
+    def calculate_bend_cut(self, dn: int, ziel_winkel: float,
+                           ausgang_winkel: float = 90.0) -> Dict[str, Any]:
+        """Einen fertigen Bogen auf einen kleineren Winkel schneiden.
+
+        Der Fall, der auf der Baustelle dauernd vorkommt: gebraucht wird
+        ein 52er, im Container liegen nur 90er. Dann wird vom 90er der
+        Ueberschuss abgeschnitten.
+
+        Gerechnet wird der **Abtrag am Bogen selbst**, gemessen von der
+        vorhandenen Stirnflaeche aus an Ruecken, Mitte und Bauch - also
+        genau die drei Zahlen, die man zum Anreissen am Rohr braucht. Der
+        Schnitt ist ein gerader Schnitt quer durchs Rohr; die drei Masse
+        zusammen legen die Schnittebene fest.
+
+        Mitgegeben wird ausserdem das neue Z-Mass, weil sich mit dem
+        Winkel auch der Abzug an der Ecke aendert - wer den alten Abzug
+        stehen laesst, saegt das Rohr daneben zu lang.
+        """
+        row = self.get_row(dn)
+        r = float(row['Radius_BA3'])
+        da = float(row['D_Aussen'])
+        if not 0.0 < ziel_winkel < ausgang_winkel:
+            return {"error": "Zielwinkel muss zwischen 0 und %g Grad "
+                             "liegen." % ausgang_winkel}
+        weg = ausgang_winkel - ziel_winkel
+        wrad = math.radians(weg)
+        zrad = math.radians(ziel_winkel)
+        arad = math.radians(ausgang_winkel)
+        return {
+            "dn": dn, "radius": r, "od": da,
+            "ausgang_winkel": ausgang_winkel, "ziel_winkel": ziel_winkel,
+            "weg_winkel": weg,
+            # Abtrag ab der vorhandenen Stirnflaeche
+            "ab_ruecken": (r + da / 2.0) * wrad,
+            "ab_mitte": r * wrad,
+            "ab_bauch": (r - da / 2.0) * wrad,
+            # Was vom Bogen stehen bleibt
+            "rest_ruecken": (r + da / 2.0) * zrad,
+            "rest_mitte": r * zrad,
+            "rest_bauch": (r - da / 2.0) * zrad,
+            # Abzug an der Ecke, vorher und nachher
+            "z_alt": r * math.tan(arad / 2.0),
+            "z_neu": r * math.tan(zrad / 2.0),
+        }
+
     def calculate_segment_bend(self, dn: int, radius: float, num_segments: int, total_angle: float = 90.0) -> Dict[str, float]:
         """Segment-Bogen (Lobster Back).
 

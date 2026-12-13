@@ -1,0 +1,34 @@
+# --------------------------------------------------------------------
+# SPERRLISTE - was hier steht, geht NIE ins Netz.
+# Das Projekt auf GitHub ist oeffentlich: jeder kann es lesen.
+# --------------------------------------------------------------------
+
+# Baustellendaten. Rohrbuch_Vorlage.xlsx enthaelt trotz des Namens
+# echte Auftrags- und Rohrnummern und die Namen der Kollegen mit
+# ihren Schweisser-Nummern. Das darf nicht veroeffentlicht werden.
+rohrbuch/
+
+# Eigene Notizen, alte Codestaende, Zwischenbilder
+notizen/
+
+# 3D-Druck-Projekte - haben mit der Rohr-App nichts zu tun
+bilderrahmen/
+flex-halter/
+flieger-fahrwerk/
+nerf-griff/
+schlauchhalter/
+trex_druckteile/
+
+# Von Python selbst erzeugt
+__pycache__/
+*.py[cod]
+
+# Laufzeit-Datenbank: wird von der App nicht mehr benutzt, koennte
+# aber frueher oder spaeter echte Nahtdaten aufnehmen
+*.db
+*.db-journal
+
+# Lokale Werkzeug-Einstellungen
+.claude/
+.venv/
+venv/

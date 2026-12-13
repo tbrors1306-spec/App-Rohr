@@ -309,6 +309,107 @@ HELP = {
         "result": "Wahrer Achsversatz, Raumdiagonale, Rohrweg Mitte-Mitte, Verdrehung (Roll) und die verbleibende gerade Länge.",
     },
 
+    "geo_etage_fest": {
+        "title": "Etage mit festem Einbaumaß",
+        "what": (
+            "Die Umkehrung der 2D-Etage: Versatz **und** Lauf stehen fest, gesucht "
+            "ist der Winkel. Auf der Baustelle der häufigere Fall – der Anschluss "
+            "sitzt, wo er sitzt, und der Platz dazwischen ist auch vorgegeben. Die "
+            "Rechnung sagt, welcher Bogen das trifft und ob ein Formteil aus dem "
+            "Regal passt oder geschnitten werden muss."
+        ),
+        "fields": {
+            "Nennweite": "Rohrgröße (DN). Bestimmt den Bogenradius und damit das Z-Maß.",
+            "Versatz": "Sprung quer zur Laufrichtung, Bogenecke bis Bogenecke (mm).",
+            "Lauf": "Abstand in Laufrichtung, Bogenecke bis Bogenecke (mm).",
+        },
+        "result": (
+            "Nötiger Bogenwinkel, Rohrweg (Ecke bis Ecke), Z-Maß je Bogen und "
+            "die Sägelänge des Schrägrohrs. Dazu der nächstliegende Standard"
+            "winkel und welcher Lauf dafür nötig wäre – die Zahl, mit der man "
+            "zum Planer geht."
+        ),
+    },
+
+    "geo_etage_90": {
+        "title": "Vollversatz mit zwei 90°-Bögen",
+        "what": (
+            "Der Grenzfall der Etage: der Sprung wird mit zwei 90ern überbrückt, "
+            "die Leitung läuft danach parallel weiter. Kostet keinen Platz in "
+            "Laufrichtung, frisst dafür zweimal den vollen Bogenradius. Wichtigste "
+            "Zahl ist der Mindestversatz – darunter stoßen die beiden Bögen "
+            "zusammen und es hilft kein Rechnen mehr."
+        ),
+        "fields": {
+            "Nennweite": "Rohrgröße (DN). Der Radius ist hier zugleich das Z-Maß, weil tan(45°) = 1.",
+            "Versatz": "Sprung quer zur Laufrichtung, Bogenecke bis Bogenecke (mm).",
+            "Luft": "Zugabe für den Wurzelspalt bzw. ein kurzes Zwischenstück (mm). 0 lässt die Bögen direkt aneinanderstoßen.",
+        },
+        "result": (
+            "Sägelänge des Zwischenrohrs und der Mindestversatz für diese "
+            "Nennweite. Wird der Versatz unterschritten, sagt es das deutlich, "
+            "statt eine negative Länge auszugeben."
+        ),
+    },
+
+    "geo_rolling_fest": {
+        "title": "Verdrehte Etage mit festem Einbaumaß",
+        "what": (
+            "Wie die Etage mit festem Einbaumaß, nur im Raum: Höhe, Seite und "
+            "Lauf stehen fest, gesucht sind Bogenwinkel und Verdrehung. Der wahre "
+            "Versatz ist die Diagonale aus Höhe und Seite – erst die geht in den "
+            "Winkel ein, nicht die beiden Einzelmaße."
+        ),
+        "fields": {
+            "Nennweite": "Rohrgröße (DN). Bestimmt den Bogenradius und damit das Z-Maß.",
+            "Höhe": "Höhenversatz zwischen den beiden Bogenecken (mm).",
+            "Seite": "Seitenversatz zwischen den beiden Bogenecken (mm).",
+            "Lauf": "Abstand in Laufrichtung, Bogenecke bis Bogenecke (mm).",
+        },
+        "result": (
+            "Nötiger Bogenwinkel, Verdrehwinkel (0° = rein nach oben, 90° = rein "
+            "zur Seite), wahrer Versatz, Raumdiagonale, Z-Maß je Bogen und "
+            "Sägelänge."
+        ),
+    },
+
+    "geo_bogen_schneiden": {
+        "title": "Bogen schneiden (90° → X°)",
+        "what": (
+            "Gebraucht wird ein 52er, im Container liegen nur 90er. Diese Rechnung "
+            "sagt, wo der 90er abgeschnitten wird: der Abtrag ab der vorhandenen "
+            "Stirnfläche, gemessen an Rücken, Mitte und Bauch. Die drei Maße "
+            "zusammen legen die Schnittebene fest – es ist ein gerader Schnitt "
+            "quer durchs Rohr."
+        ),
+        "fields": {
+            "Nennweite": "Rohrgröße (DN). Bestimmt Radius und Außendurchmesser.",
+            "Ausgangsbogen": "Winkel des vorhandenen Formteils, meist 90°.",
+            "Zielwinkel": "Winkel, den der Bogen nachher haben soll.",
+        },
+        "result": (
+            "Abtrag an Rücken / Mitte / Bauch zum Anreißen, was vom Bogen "
+            "stehen bleibt, und das **neue Z-Maß**. Letzteres nicht übersehen: "
+            "mit dem Winkel ändert sich der Abzug an der Ecke – wer den alten "
+            "stehen lässt, sägt das Nachbarrohr zu lang."
+        ),
+    },
+
+    "geo_gewicht": {
+        "title": "Gewicht & Inhalt",
+        "what": (
+            "Was wägt das Stück am Haken und was passt rein. Gerechnet mit "
+            "7850 kg/m³ für Stahl und 1000 kg/m³ für Wasser – für Kran, "
+            "Böcke und Druckprobe gedacht, nicht als Wiegeschein."
+        ),
+        "fields": {
+            "Nennweite": "Rohrgröße (DN). Liefert den Außendurchmesser aus der Tabelle.",
+            "Wandstärke": "Wanddicke in mm. Steht nicht in der DN-Tabelle, darum von Hand – am Rohr ablesen oder aus der Spezifikation.",
+            "Länge": "Länge des Stücks in mm.",
+        },
+        "result": "Gewicht je Meter, Gesamtgewicht leer, Gesamtgewicht wassergefüllt und der Inhalt in Litern.",
+    },
+
     # ---------------------------------------------------- Smart Data Phase 4 --
     "sd_schedule": {
         "title": "Rohrmaße / Schedule",

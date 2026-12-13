@@ -1,0 +1,18 @@
+# Zeilenenden ein fuer alle Mal festnageln.
+#
+# Vorher war es dem Zufall ueberlassen: Dateien von der GitHub-Webseite
+# kamen mit Windows-Zeilenenden an, Git legte sie anders ab - dadurch
+# galt jede Zeile jeder Datei als geaendert, und man konnte im Verlauf
+# nicht mehr sehen, was wirklich passiert ist.
+#
+# Ab jetzt: im Projekt immer LF. Was auf dem Rechner liegt, bleibt
+# unangetastet - das stoert weder Windows noch Python.
+* text=auto eol=lf
+
+# Bilder und PDF sind keine Textdateien, da darf nichts umgerechnet
+# werden, sonst sind sie kaputt.
+*.png binary
+*.jpg binary
+*.pdf binary
+*.xlsx binary
+*.db  binary

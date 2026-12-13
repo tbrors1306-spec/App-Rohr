@@ -30,6 +30,7 @@ from modules.utils import Visualizer, Exporter, PLOTLY_AVAILABLE
 from modules.optimization import CuttingOptimizer, CutRequest
 from modules.ui import init_app_state
 from modules.help_texts import render_tool_help
+from modules.piktogramme import kachel_png
 from modules import welding_ref as wr
 
 st.set_page_config(
@@ -119,6 +120,71 @@ st.markdown("""
             flex: 1 1 100% !important;
             width: 100% !important;
             min-width: 100% !important;
+        }
+
+        /* Ausnahme: das Kachelgitter der Geometrie-Seite bleibt
+           dreispaltig. Die Kachel lebt davon, dass man alle auf einmal
+           sieht - untereinander waere es wieder eine Liste zum Scrollen,
+           also genau das, was die Reiterleiste vorher war. */
+        .st-key-geo_kacheln div[data-testid="stHorizontalBlock"] {
+            flex-wrap: nowrap !important;
+            gap: 0.35rem !important;
+        }
+        .st-key-geo_kacheln div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
+        .st-key-geo_kacheln div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+            flex: 1 1 0 !important;
+            width: auto !important;
+            min-width: 0 !important;
+        }
+        /* Streamlit 1.62 nennt den Rahmen-Container "stLayoutWrapper";
+           "stVerticalBlockBorderWrapper" aus aelteren Fassungen trifft
+           nichts mehr. Beide stehen hier, damit es nach einem Update in
+           die eine oder andere Richtung nicht still kaputtgeht. */
+        .st-key-geo_kacheln div[data-testid="stLayoutWrapper"],
+        .st-key-geo_kacheln div[data-testid="stVerticalBlockBorderWrapper"] {
+            padding: 0.45rem !important;
+            /* Die Spalte ist schon auf die hoechste Kachel gestreckt -
+               mit 100 % zieht der Rahmen mit, und die Reihe steht
+               gerade, egal ob die Beschriftung zwei oder drei Zeilen
+               braucht. */
+            height: 100% !important;
+        }
+        /* Beschriftung umbrechen lassen statt abschneiden - "Verdrehte
+           Etage, festes Mass" passt in 110 px nur in zwei Zeilen. */
+        .st-key-geo_kacheln button p {
+            font-size: 0.72rem !important;
+            line-height: 1.15 !important;
+            white-space: normal !important;
+            /* Nur an Leerzeichen umbrechen. Ohne das zerlegte Streamlit
+               "Einbaumass" in "Einbauma" und "ss" - das liest sich wie
+               ein Tippfehler. */
+            word-break: keep-all !important;
+            overflow-wrap: normal !important;
+        }
+        .st-key-geo_kacheln button {
+            padding: 0.25rem 0.2rem !important;
+            width: 100% !important;
+        }
+        /* Streamlit haengt an jedes Bild einen Vollbild-Knopf. Auf einer
+           95 px breiten Kachel liegt der genau da, wo der Daumen
+           hinkommt - und oeffnet dann ein Strichbild bildschirmfuellend,
+           statt den Rechner. Weg damit. */
+        .st-key-geo_kacheln [data-testid="StyledFullScreenButton"],
+        .st-key-geo_kacheln button[title="View fullscreen"],
+        .st-key-geo_kacheln [data-testid="stElementToolbar"] {
+            display: none !important;
+        }
+        /* Gleich hohe Kacheln: sonst steht die Beschriftung der einen
+           Kachel auf Hoehe der Zahl der naechsten und das Gitter franst
+           aus. 9rem reicht fuer Bild, zweizeilige Beschriftung und
+           Untertitel. */
+        .st-key-geo_kacheln div[data-testid="stLayoutWrapper"] {
+            min-height: 9rem !important;
+        }
+        .st-key-geo_kacheln [data-testid="stCaptionContainer"] p,
+        .st-key-geo_kacheln .stCaption p {
+            font-size: 0.62rem !important;
+            line-height: 1.15 !important;
         }
 
         div[data-testid="stMetricValue"] { font-size: 1.35rem !important; }
@@ -1645,15 +1711,130 @@ def render_downhill_school(calc: PipeCalculator, df: pd.DataFrame):
         st.info(wr.RT_NOTE)
 
 
+# Die Geometrie-Seite als Bildergitter statt als Reiterleiste.
+#
+# Warum: neun Reiter sind auf dem Handy breiter als der Bildschirm - man
+# muss sie seitlich wegschieben und sieht nie alle auf einmal. Mit
+# Handschuhen und Sonne auf dem Display sucht man dann laenger nach dem
+# Fall, als die Rechnung dauert. Ein Bild erkennt das Auge sofort.
+#
+# Aufbau je Eintrag: (Schluessel, Bildname, Beschriftung, Untertitel).
+# Der Schluessel steht auch in der Adresse - kommst du auf die App
+# zurueck, landest du wieder in deinem Fall und nicht in der Uebersicht.
+GEO_FAELLE = [
+    ("Etage – Versatz überbrücken", [
+        ("etage_2bogen", "etage_2bogen", "Etage aus zwei Bögen",
+         "Winkel gibst du vor"),
+        ("etage_festmass", "etage_festmass", "Etage, festes Maß",
+         "Lauf steht fest, Winkel gesucht"),
+        ("etage_90", "etage_90", "Vollversatz 90°",
+         "zwei 90er, kein Lauf"),
+        ("etage_rolling", "etage_rolling", "Verdrehte Etage",
+         "Höhe und Seite zugleich"),
+        ("etage_rolling_fest", "etage_rolling_fest",
+         "Verdreht, festes Maß", "Höhe, Seite und Lauf stehen fest"),
+        ("passstueck", "passstueck", "Passstück 3D",
+         "zwei Punkte im Raum"),
+    ]),
+    ("Bogen", [
+        ("bogen", "bogen", "Bogen (Standard)", "Vorbau und Abwicklung"),
+        ("bogen_schneiden", "bogen_schneiden", "Bogen schneiden",
+         "90° auf X° kürzen"),
+        ("segment", "segment", "Segment-Bogen", "Lobster Back"),
+    ]),
+    ("Stutzen & Verschneidung", [
+        ("stutzen", "stutzen", "Stutzen", "Abwicklung senkrecht"),
+        ("stutzen_schraeg", "stutzen_schraeg", "Stutzen schräg/versetzt",
+         "Hillside und schräg"),
+        ("verschneidung", "verschneidung", "Rohr-Verschneidung",
+         "Abzweig und Y"),
+    ]),
+    ("Sonstiges", [
+        ("spalt", "spalt", "Spalt-Ausgleich", "Keilspalt am Stoß"),
+        ("gewicht", "gewicht", "Gewicht & Inhalt", "Kran und Druckprobe"),
+    ]),
+]
+
+_GEO_NAMEN = {k: (name, unter)
+              for _, kacheln in GEO_FAELLE for k, _b, name, unter in kacheln}
+
+
+@st.cache_data(show_spinner=False)
+def _kachelbild(art: str) -> bytes:
+    """Strichbild einer Kachel. Wird je Sitzung nur einmal gemalt."""
+    return kachel_png(art)
+
+
+def _geo_fall_setzen(key):
+    """Fall merken - im Zustand und in der Adresse."""
+    st.session_state.geo_fall = key
+    if key:
+        st.query_params["g"] = key
+    else:
+        try:
+            del st.query_params["g"]
+        except KeyError:
+            pass
+
+
+def _geo_kachelgitter():
+    """Uebersicht zeigen - oder den gewaehlten Fall zurueckgeben.
+
+    Gibt None zurueck, solange das Gitter dran ist. `render_geometry_tools`
+    steigt dann aus, und keiner der Rechner laeuft ueberhaupt los.
+    """
+    # Beim ersten Aufruf nachsehen, ob in der Adresse schon ein Fall steht.
+    if "geo_aus_adresse" not in st.session_state:
+        st.session_state.geo_aus_adresse = True
+        aus_adresse = st.query_params.get("g")
+        if aus_adresse in _GEO_NAMEN:
+            st.session_state.geo_fall = aus_adresse
+
+    fall = st.session_state.get("geo_fall")
+    if fall in _GEO_NAMEN:
+        name, unter = _GEO_NAMEN[fall]
+        k1, k2 = st.columns([1, 2])
+        with k1:
+            if st.button("‹ Übersicht", key="geo_zurueck", width="stretch"):
+                _geo_fall_setzen(None)
+                st.rerun()
+        with k2:
+            st.markdown("#### %s" % name)
+            st.caption(unter)
+        st.divider()
+        return fall
+
+    st.caption("Welchen Fall rechnest du? Tipp aufs Bild.")
+    # Benannter Container: nur hier drin duerfen die Spalten auf dem Handy
+    # **nebeneinander** bleiben. Ueberall sonst stapelt die App sie
+    # absichtlich - ein Gitter, das sich zu einer Liste aufzieht, ist aber
+    # kein Gitter mehr, sondern 14 Kacheln Scrollweg.
+    with st.container(key="geo_kacheln"):
+        for gruppe, kacheln in GEO_FAELLE:
+            st.markdown("**%s**" % gruppe)
+            for reihe in range(0, len(kacheln), 3):
+                spalten = st.columns(3)
+                for sp, (key, bild, name, unter) in zip(
+                        spalten, kacheln[reihe:reihe + 3]):
+                    with sp:
+                        with st.container(border=True):
+                            st.image(_kachelbild(bild), width="stretch")
+                            if st.button(name, key="geo_kachel_" + key,
+                                         width="stretch"):
+                                _geo_fall_setzen(key)
+                                st.rerun()
+                            st.caption(unter)
+            st.write("")
+    return None
+
+
 def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
     st.markdown('<div class="machine-header-geo">📐 GEOMETRIE & BERECHNUNG</div>', unsafe_allow_html=True)
-    geo_tabs = st.tabs([
-        "2D Etage (S-Schlag)", "3D Raum-Etage (Rolling)", "Bogen (Standard)",
-        "🦞 Segment-Bogen", "Stutzen", "📐 Spalt-Ausgleich",
-        "Stutzen schräg/versetzt", "Rohr-Verschneidung", "Passstück 3D",
-    ])
+    fall = _geo_kachelgitter()
+    if fall is None:
+        return
     
-    with geo_tabs[0]:
+    if fall == "etage_2bogen":
         render_tool_help("geo_2d")
         c1, c2 = st.columns([1, 2])
         with c1:
@@ -1684,7 +1865,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                         st.session_state.transfer_cut_length = res['cut_length']
                         st.rerun()
 
-    with geo_tabs[1]:
+    if fall == "etage_rolling":
         render_tool_help("geo_3d")
         c1, c2 = st.columns([1, 2])
         with c1:
@@ -1739,12 +1920,12 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 if PLOTLY_AVAILABLE:
                     st.markdown("### 🧊 3D Vorschau")
                     fig = Visualizer.plot_rolling_offset_interactive(
-                        res['roll_val'], res['set_val'], res['run_length'], dn_roll)
+                        res['roll_val'], res['set_val'], res['run_length'])
                     if fig:
                         st.plotly_chart(fig, width="stretch")
 
 
-    with geo_tabs[2]:
+    if fall == "bogen":
         st.markdown("##### Standard Bogen-Rechner")
         render_tool_help("geo_bogen")
         c_in, c_out = st.columns([1, 1.6])
@@ -1780,7 +1961,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
             "**Rücken / Bauch** = Abwicklung außen bzw. innen — zum Anreißen von Falten- oder Segmentschnitten."
         )
 
-    with geo_tabs[3]:
+    if fall == "segment":
         st.markdown("##### 🦞 Segment-Bogen (Lobster Back)")
         st.caption("Ein Bogen, aus geraden Rohrstücken mit Gehrungsschnitten zusammengeschweißt "
                    "— wenn kein fertiger Bogen da ist.")
@@ -1845,7 +2026,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 "Die 2 Endstücke sind halbe Segmente, damit die Anschlüsse gerade sind."
             )
 
-    with geo_tabs[4]:
+    if fall == "stutzen":
         st.markdown("##### Stutzen-Abwicklung (Sattelschnitt)")
         st.caption(
             "1:1-Schablone für einen **rechtwinklig und mittig** aufgesetzten Stutzen "
@@ -1912,7 +2093,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                     "(Nullpunkt = Rohrscheitel)."
                 )
             
-    with geo_tabs[5]:
+    if fall == "spalt":
         st.markdown("##### 📐 Keilspalt-Rechner (Angular Misalignment)")
         st.caption("Berechnet den Korrekturschnitt für nicht planparallele Rohrenden.")
         render_tool_help("geo_spalt")
@@ -1976,7 +2157,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                         """)
 
     # ---------------------------------------------- Stutzen schräg/versetzt --
-    with geo_tabs[6]:
+    if fall == "stutzen_schraeg":
         st.markdown("##### Stutzen-Abwicklung – schräg angestellt / außermittig")
         render_tool_help("geo_stutzen_schraeg")
         c_in, c_out = st.columns([1, 1.6])
@@ -2009,7 +2190,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                        "seitenrichtig auflegen (Markierung am Stutzen anbringen).")
 
     # ---------------------------------------------- Rohr-Verschneidung -------
-    with geo_tabs[7]:
+    if fall == "verschneidung":
         st.markdown("##### Rohr-Verschneidung – gleicher Durchmesser")
         render_tool_help("geo_verschneidung")
         c_in, c_out = st.columns([1, 1.6])
@@ -2038,7 +2219,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 f"Gehrungs-Schablone · {rv['miter_angle']:.1f}°"), width="stretch")
             _anreiss_tabelle(pd.DataFrame(rv['stations']), "druck_verschneidung", 260)
     # ---------------------------------------------- Passstück 3D ----------
-    with geo_tabs[8]:
+    if fall == "passstueck":
         st.markdown("##### Passstück 3D – aus zwei vermessenen Anschlusspunkten")
         render_tool_help("geo_passstueck")
         c_in, c_out = st.columns([1, 1.4])
@@ -2080,8 +2261,272 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                                        "(verbleibende Länge negativ). Steileren Bogenwinkel wählen "
                                        "oder den Versatz anders aufteilen.")
                 if not sp.get("straight"):
-                    st.pyplot(Visualizer.plot_2d_offset(sp['run'], sp['true_offset']),
+                    # Das Werkzeug rechnet im Raum, also soll es auch im
+                    # Raum zeichnen. Die flache Skizze zeigte nur Lauf
+                    # und wahren Versatz - wohin das Passstueck seitlich
+                    # geht, stand bloss als Zahl daneben. Dieselbe
+                    # drehbare Ansicht wie bei der verdrehten Etage:
+                    # am Handy mit dem Finger zu drehen.
+                    #
+                    # **Nicht** dx hier hineingeben, sondern den
+                    # Bogenlauf: die Zeichnung beschriftet ihre
+                    # Diagonale als "Rohrweg". Mit dx waere das die
+                    # Raumdiagonale ueber die ganze Achsstrecke - und
+                    # dann stuenden zwei verschiedene Zahlen unter
+                    # demselben Namen auf einer Seite. Mit sp["run"]
+                    # stimmt die Diagonale mit "Rohrweg Mitte-Mitte"
+                    # ueberein; das restliche gerade Rohr steht als
+                    # "verbleibende gerade Laenge" darunter.
+                    fig3d = (Visualizer.plot_rolling_offset_interactive(
+                        dy, dz, sp['run']) if PLOTLY_AVAILABLE else None)
+                    if fig3d is not None:
+                        st.markdown("### 🧊 3D Vorschau")
+                        st.plotly_chart(fig3d, width="stretch")
+                    else:
+                        # Ohne Plotly bleibt die flache Skizze - besser
+                        # als gar kein Bild.
+                        st.pyplot(
+                            Visualizer.plot_2d_offset(sp['run'],
+                                                      sp['true_offset']),
+                            width="stretch")
+
+    # ---------------------------------------------- Etage, Winkel gesucht ---
+    if fall == "etage_festmass":
+        render_tool_help("geo_etage_fest")
+        c1, c2 = st.columns([1, 2])
+        with c1:
+            with st.container(border=True):
+                with st.form(key="geo_ef_form"):
+                    dn_ef = st.selectbox("Nennweite", df['DN'], index=5,
+                                         key="ef_dn")
+                    off_ef = st.number_input("Versatz [mm]", value=800.0,
+                                             min_value=0.1, step=10.0,
+                                             key="ef_off")
+                    lauf_ef = st.number_input("Lauf [mm]", value=1200.0,
+                                              min_value=0.1, step=10.0,
+                                              key="ef_lauf")
+                    ok_ef = st.form_submit_button("Berechnen \U0001F680",
+                                                  type="primary",
+                                                  width="stretch")
+                if ok_ef:
+                    st.session_state.calc_res_ef = \
+                        calc.calculate_2d_offset_fixed(dn_ef, off_ef, lauf_ef)
+        with c2:
+            if 'calc_res_ef' in st.session_state:
+                r = st.session_state.calc_res_ef
+                if "error" in r:
+                    st.error(r["error"])
+                else:
+                    m1, m2, m3 = st.columns(3)
+                    m1.metric("N\u00f6tiger Winkel", "%.2f\u00b0" % r['angle'])
+                    m2.metric("S\u00e4gel\u00e4nge", "%.1f mm" % r['cut_length'])
+                    m3.metric("Rohrweg", "%.1f mm" % r['hypotenuse'])
+                    st.info("Z-Ma\u00df je Bogen %.1f mm \u2013 das zieht an "
+                            "jeder Ecke vom Nachbarrohr ab."
+                            % r['z_mass_single'])
+                    if r['std_delta'] < 0.05:
+                        st.success("Das ist genau ein %g\u00b0-Bogen \u2013 "
+                                   "Formteil aus dem Regal, nichts "
+                                   "schneiden." % r['std_angle'])
+                    else:
+                        st.warning(
+                            "Kein Standardwinkel. N\u00e4chster w\u00e4re "
+                            "%g\u00b0 (%.2f\u00b0 daneben) \u2013 daf\u00fcr "
+                            "br\u00e4uchte es %.0f mm Lauf statt %.0f mm. "
+                            "Sonst Bogen schneiden."
+                            % (r['std_angle'], r['std_delta'],
+                               r['run_fuer_std'], r['run']))
+                    if r.get("warnung"):
+                        st.error("\u26a0\ufe0f " + r["warnung"])
+                    if st.button("\u27a1\ufe0f An S\u00e4ge", key="btn_ef_saw"):
+                        st.session_state.active_tab = "\U0001FA9A Smarte S\u00e4ge"
+                        st.session_state.transfer_cut_length = r['cut_length']
+                        st.rerun()
+                    st.pyplot(Visualizer.plot_2d_offset(r['run'], r['offset']),
                               width="stretch")
+
+    # ------------------------------------------------- Vollversatz 90 Grad ---
+    if fall == "etage_90":
+        render_tool_help("geo_etage_90")
+        c1, c2 = st.columns([1, 2])
+        with c1:
+            with st.container(border=True):
+                with st.form(key="geo_e90_form"):
+                    dn_90 = st.selectbox("Nennweite", df['DN'], index=5,
+                                         key="e90_dn")
+                    off_90 = st.number_input("Versatz [mm]", value=1500.0,
+                                             min_value=0.1, step=10.0,
+                                             key="e90_off")
+                    luft_90 = st.number_input("Luft / Wurzelspalt [mm]",
+                                              value=0.0, min_value=0.0,
+                                              step=1.0, key="e90_luft")
+                    ok_90 = st.form_submit_button("Berechnen \U0001F680",
+                                                  type="primary",
+                                                  width="stretch")
+                if ok_90:
+                    st.session_state.calc_res_e90 = \
+                        calc.calculate_full_offset_90(dn_90, off_90, luft_90)
+        with c2:
+            if 'calc_res_e90' in st.session_state:
+                r = st.session_state.calc_res_e90
+                m1, m2 = st.columns(2)
+                m1.metric("S\u00e4gel\u00e4nge Zwischenrohr",
+                          "%.1f mm" % r['cut_length'])
+                m2.metric("Mindestversatz", "%.0f mm" % r['minimum'])
+                st.info("Zwei 90er, Z-Ma\u00df je Bogen %.0f mm. In "
+                        "Laufrichtung kostet das gar nichts \u2013 daf\u00fcr "
+                        "frisst es zweimal den vollen Radius."
+                        % r['z_mass_single'])
+                if r.get("warnung"):
+                    st.error("\u26a0\ufe0f " + r["warnung"])
+                elif st.button("\u27a1\ufe0f An S\u00e4ge", key="btn_e90_saw"):
+                    st.session_state.active_tab = "\U0001FA9A Smarte S\u00e4ge"
+                    st.session_state.transfer_cut_length = r['cut_length']
+                    st.rerun()
+
+    # ------------------------------- Verdrehte Etage, Winkel gesucht --------
+    if fall == "etage_rolling_fest":
+        render_tool_help("geo_rolling_fest")
+        c1, c2 = st.columns([1, 2])
+        with c1:
+            with st.container(border=True):
+                with st.form(key="geo_rf_form"):
+                    dn_rf = st.selectbox("Nennweite", df['DN'], index=5,
+                                         key="rf_dn")
+                    h_rf = st.number_input("H\u00f6he [mm]", value=600.0,
+                                           step=10.0, key="rf_h")
+                    s_rf = st.number_input("Seite [mm]", value=400.0,
+                                           step=10.0, key="rf_s")
+                    l_rf = st.number_input("Lauf [mm]", value=1500.0,
+                                           min_value=0.1, step=10.0,
+                                           key="rf_l")
+                    ok_rf = st.form_submit_button("Berechnen \U0001F680",
+                                                  type="primary",
+                                                  width="stretch")
+                if ok_rf:
+                    st.session_state.calc_res_rf = \
+                        calc.calculate_rolling_offset_fixed(dn_rf, h_rf,
+                                                            s_rf, l_rf)
+        with c2:
+            if 'calc_res_rf' in st.session_state:
+                r = st.session_state.calc_res_rf
+                if "error" in r:
+                    st.error(r["error"])
+                else:
+                    m1, m2, m3 = st.columns(3)
+                    m1.metric("N\u00f6tiger Winkel", "%.2f\u00b0" % r['angle'])
+                    m2.metric("Verdrehung", "%.1f\u00b0" % r['roll_angle'])
+                    m3.metric("S\u00e4gel\u00e4nge", "%.1f mm" % r['cut_length'])
+                    st.info("Wahrer Versatz %.1f mm, Raumdiagonale %.1f mm, "
+                            "Z-Ma\u00df je Bogen %.1f mm. Verdrehung 0\u00b0 = "
+                            "rein nach oben, 90\u00b0 = rein zur Seite."
+                            % (r['true_offset'], r['hypotenuse'],
+                               r['z_mass_single']))
+                    if r['std_delta'] < 0.05:
+                        st.success("Das ist genau ein %g\u00b0-Bogen."
+                                   % r['std_angle'])
+                    else:
+                        st.warning("Kein Standardwinkel \u2013 n\u00e4chster "
+                                   "w\u00e4re %g\u00b0 (%.2f\u00b0 daneben)."
+                                   % (r['std_angle'], r['std_delta']))
+                    if r.get("warnung"):
+                        st.error("\u26a0\ufe0f " + r["warnung"])
+                    if st.button("\u27a1\ufe0f An S\u00e4ge", key="btn_rf_saw"):
+                        st.session_state.active_tab = "\U0001FA9A Smarte S\u00e4ge"
+                        st.session_state.transfer_cut_length = r['cut_length']
+                        st.rerun()
+                    st.pyplot(Visualizer.plot_rolling_offset_3d_room(
+                        r['seite'], r['run'], r['hoehe']), width="stretch")
+
+    # ----------------------------------------------------- Bogen schneiden ---
+    if fall == "bogen_schneiden":
+        render_tool_help("geo_bogen_schneiden")
+        c1, c2 = st.columns([1, 2])
+        with c1:
+            with st.container(border=True):
+                with st.form(key="geo_bs_form"):
+                    dn_bs = st.selectbox("Nennweite", df['DN'], index=6,
+                                         key="bs_dn")
+                    aus_bs = st.number_input("Ausgangsbogen [\u00b0]",
+                                             value=90.0, min_value=2.0,
+                                             max_value=180.0, step=0.5,
+                                             key="bs_aus")
+                    ziel_bs = st.number_input("Zielwinkel [\u00b0]", value=52.0,
+                                              min_value=0.5, max_value=179.0,
+                                              step=0.5, key="bs_ziel")
+                    ok_bs = st.form_submit_button("Berechnen \U0001F680",
+                                                  type="primary",
+                                                  width="stretch")
+                if ok_bs:
+                    st.session_state.calc_res_bs = \
+                        calc.calculate_bend_cut(dn_bs, ziel_bs, aus_bs)
+        with c2:
+            if 'calc_res_bs' in st.session_state:
+                r = st.session_state.calc_res_bs
+                if "error" in r:
+                    st.error(r["error"])
+                else:
+                    st.markdown("**Abtrag ab der vorhandenen Stirnfl\u00e4che "
+                                "\u2013 %.1f\u00b0 kommen weg**" % r['weg_winkel'])
+                    m1, m2, m3 = st.columns(3)
+                    m1.metric("R\u00fccken (au\u00dfen)",
+                              "%.0f mm" % r['ab_ruecken'])
+                    m2.metric("Mitte", "%.0f mm" % r['ab_mitte'])
+                    m3.metric("Bauch (innen)", "%.0f mm" % r['ab_bauch'])
+                    st.warning(
+                        "Neues Z-Ma\u00df **%.0f mm** statt %.0f mm. Den Abzug "
+                        "am Nachbarrohr mit\u00e4ndern \u2013 wer den alten "
+                        "stehen l\u00e4sst, s\u00e4gt %.0f mm zu lang."
+                        % (r['z_neu'], r['z_alt'], r['z_alt'] - r['z_neu']))
+                    st.caption("Es bleibt stehen: R\u00fccken %.0f, Mitte %.0f, "
+                               "Bauch %.0f mm. Der Schnitt ist ein gerader "
+                               "Schnitt quer durchs Rohr \u2013 die drei Ma\u00dfe "
+                               "zusammen legen die Ebene fest. Werksfase ist "
+                               "danach weg, neu anfasen."
+                               % (r['rest_ruecken'], r['rest_mitte'],
+                                  r['rest_bauch']))
+                    st.pyplot(Visualizer.plot_bend_cut(
+                        r['radius'], r['od'], r['ausgang_winkel'],
+                        r['ziel_winkel'], r), width="stretch")
+
+    # ------------------------------------------------------ Gewicht & Inhalt -
+    if fall == "gewicht":
+        render_tool_help("geo_gewicht")
+        c1, c2 = st.columns([1, 2])
+        with c1:
+            with st.container(border=True):
+                with st.form(key="geo_gw_form"):
+                    dn_gw = st.selectbox("Nennweite", df['DN'], index=8,
+                                         key="gw_dn")
+                    wand_gw = st.number_input("Wandst\u00e4rke [mm]", value=8.0,
+                                              min_value=0.1, step=0.1,
+                                              key="gw_wand")
+                    len_gw = st.number_input("L\u00e4nge [mm]", value=12000.0,
+                                             min_value=1.0, step=100.0,
+                                             key="gw_len")
+                    ok_gw = st.form_submit_button("Berechnen \U0001F680",
+                                                  type="primary",
+                                                  width="stretch")
+                if ok_gw:
+                    da_gw = float(calc.get_row(dn_gw)['D_Aussen'])
+                    st.session_state.calc_res_gw = dict(
+                        HandbookCalculator.calculate_weight(da_gw, wand_gw,
+                                                            len_gw),
+                        da=da_gw, wand=wand_gw, laenge=len_gw, dn=dn_gw)
+        with c2:
+            if 'calc_res_gw' in st.session_state:
+                r = st.session_state.calc_res_gw
+                m1, m2 = st.columns(2)
+                m1.metric("Leer", "%.0f kg" % r['total_steel'])
+                m2.metric("Wassergef\u00fcllt", "%.0f kg" % r['total_filled'])
+                m3, m4 = st.columns(2)
+                m3.metric("je Meter", "%.1f kg/m" % r['kg_per_m_steel'])
+                m4.metric("Inhalt", "%.0f l" % r['volume_l'])
+                st.caption("DN %d, Au\u00dfendurchmesser %.1f mm, Wand %.1f mm, "
+                           "L\u00e4nge %.0f mm. Gerechnet mit 7850 kg/m\u00b3 "
+                           "Stahl und 1000 kg/m\u00b3 Wasser \u2013 Richtwert "
+                           "f\u00fcr Kran und B\u00f6cke, kein Wiegeschein."
+                           % (r['dn'], r['da'], r['wand'], r['laenge']))
 
 
 ALL_TABS = ["🪚 Smarte Säge", "🧭 Rohrfolge-Skizze", "📐 Geometrie", "🧮 Rechner",
