@@ -1042,7 +1042,14 @@ class Visualizer:
         # Nummern bleiben - sonst steht auf dem Blatt nichts mehr, woran man
         # ein Teil festmachen kann.
         z_nummer = alles or modus == "Aufmass & Saegen"
-        z_mass = masse and z_nummer
+        # Die Masse haengen NICHT mehr am Modus (frueher: masse and z_nummer).
+        # Damit waren sie in "Schweissen" zwangsweise weg, und wer Nahtnummern
+        # UND Masse wollte, musste "Alles" nehmen - samt Montageballons, was
+        # auf dem Handy nicht mehr zu lesen ist. Der Vorrichter braucht aber
+        # genau beides: er richtet die Naht und braucht ihr Mass.
+        # Jetzt ist "Masse ausblenden" der einzige Schalter dafuer, und er
+        # wirkt in jeder Ansicht.
+        z_mass = masse
         z_naht = alles or modus == "Schweissen"
         z_mont = alles or modus == "Montage"
         # Bemasst wird das **Achsmass** - von Systempunkt zu Systempunkt, also

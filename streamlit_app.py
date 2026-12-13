@@ -1238,11 +1238,13 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
     modus = z1.selectbox(
         "Ansicht", Visualizer.MODI, index=0, key="sp_modus",
         help="Eine Zeichnung kann nicht alles gleichzeitig zeigen, ohne "
-             "unleserlich zu werden. Jede Ansicht bringt nur das, was fuer "
-             "diesen Job gebraucht wird: **Aufmass & Saegen** = Bauteilnummern, "
-             "Masse. **Schweissen** = Nahtzeichen und Nahtnummern. "
-             "**Montage** = Positionsballons. **Alles** legt "
-             "alles uebereinander - nur fuer den Ueberblick.")
+             "unleserlich zu werden. Jede Ansicht bringt das, was fuer "
+             "diesen Job gebraucht wird: **Aufmass & Saegen** = "
+             "Bauteilnummern und Versprung-Details. **Schweissen** = "
+             "Nahtzeichen und Nahtnummern. **Montage** = Positionsballons. "
+             "**Alles** legt alles uebereinander - nur fuer den Ueberblick. "
+             "Die **Masse stehen in jeder Ansicht** dabei; raus nimmt sie "
+             "nur der Schalter 'Masse ausblenden'.")
     massstab = z2.toggle("massstaeblich", value=False, key="sp_scale",
                          help="Aus (empfohlen): wie eine echte Isometrie - kurze "
                               "Teile bleiben sichtbar, lange Laeufe erdruecken die "
