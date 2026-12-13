@@ -696,6 +696,84 @@ def _branch_demo():
     ])
 
 
+def _abzweig_position_ergaenzen(branches, parts):
+    """Die Bauteilnummer eines Abzweigs selbst finden.
+
+    "An Bauteil Nr." ist die Zeilennummer aus der Bauteilliste. Die musste
+    man bisher abzaehlen und abtippen - am Graben, auf dem Handy, in einer
+    Liste mit dreizehn Zeilen. Dabei ist sie meistens eindeutig: ein
+    Fertig-T kann nur auf einem T-Stueck sitzen, ein Anschweissstutzen nur
+    auf einem Rohr.
+
+    Gezaehlt wird genau wie in build_spool: die **Zeilennummer der
+    Eingabetabelle**, leere und ungueltige Zeilen mitgezaehlt (dort
+    `enumerate(parts)`, `row = i + 1`). Wuerde hier anders gezaehlt, zeigte
+    der Abzweig stillschweigend auf das falsche Bauteil - schlimmer als
+    gar keine Automatik.
+
+    Gibt die ergaenzten Zeilen und Hinweise zurueck. Was die App selbst
+    eingesetzt hat, kommt auf den Schirm: wer die Zahl nicht sieht, prueft
+    sie nicht.
+    """
+    WIRT = {"Fertig-T": "T-Stueck", "Anschweissstutzen": "Rohr"}
+
+    def _txt(v):
+        return "" if v is None or pd.isna(v) else str(v).strip()
+
+    # Zeilennummern je Bauteilart - dieselbe Zaehlung wie build_spool
+    kandidaten = {}
+    for nr, teil in enumerate((parts or [])[:60], start=1):
+        kandidaten.setdefault(_txt(teil.get("Bauteil")), []).append(nr)
+
+    # Von Hand eingetragene Nummern nicht ein zweites Mal vergeben
+    belegt = set()
+    for b in branches:
+        try:
+            belegt.add(int(b.get("An Bauteil")))
+        except (TypeError, ValueError):
+            pass
+
+    raus, hinweise = [], []
+    for b in branches:
+        b = dict(b)
+        try:
+            int(b.get("An Bauteil"))
+            hat_nummer = True
+        except (TypeError, ValueError):
+            hat_nummer = False
+        # Eine voellig leere Zeile ist keine Eingabe, sondern die freie
+        # Zeile, die die Tabelle immer unten anhaengt.
+        leer = not any(_txt(b.get(k)) for k in
+                       ("Art", "Richtung", "DN", "Rohrlaenge (mm)"))
+        if hat_nummer or leer:
+            raus.append(b)
+            continue
+
+        art = _txt(b.get("Art")) or "Fertig-T"
+        wirt = WIRT.get(art, "T-Stueck")
+        alle = kandidaten.get(wirt, [])
+        frei = [n for n in alle if n not in belegt]
+        if not alle:
+            hinweise.append(
+                "Abzweig (%s): in der Bauteilliste steht kein %s - "
+                "erst eins in die Kette einfuegen." % (art, wirt))
+        elif not frei:
+            hinweise.append(
+                "Abzweig (%s): alle %s der Liste (Nr. %s) haben schon einen "
+                "Abzweig. Nummer von Hand eintragen."
+                % (art, wirt, ", ".join(str(n) for n in alle)))
+        else:
+            b["An Bauteil"] = float(frei[0])
+            belegt.add(frei[0])
+            hinweise.append(
+                "Abzweig (%s) automatisch auf **Bauteil %d** gesetzt%s."
+                % (art, frei[0],
+                   " - das einzige %s in der Liste" % wirt if len(alle) == 1
+                   else " - erstes freies %s von %d" % (wirt, len(alle))))
+        raus.append(b)
+    return raus, hinweise
+
+
 def _df_rein(d: pd.DataFrame):
     """DataFrame -> Liste einfacher Dicts, JSON-tauglich (NaN wird None)."""
     return [{k: (None if pd.isna(v) else v) for k, v in z.items()}
@@ -1074,7 +1152,15 @@ def render_spool(calc: PipeCalculator, df: pd.DataFrame, dn_global: int, pn: str
                     "Ende", options=PipeCalculator.BRANCH_ENDS),
             },
         )
-    branches = bedited.to_dict("records")
+        branches = bedited.to_dict("records")
+        # Fehlende "An Bauteil Nr." selbst einsetzen - und zeigen, was
+        # eingesetzt wurde. Die Hinweise stehen noch IM Kasten, direkt
+        # unter der Tabelle: dort schaut man hin, waehrend man die Zeile
+        # tippt. Eine Zeile weiter draussen waere der Kasten zugeklappt
+        # und der Hinweis unsichtbar.
+        branches, _abz_hinweise = _abzweig_position_ergaenzen(branches, parts)
+        for _h in _abz_hinweise:
+            st.caption("\u2139\ufe0f " + _h)
 
     # ---- Speichern / Laden ---------------------------------------------
     # Als Datei, nicht "im Programm": auf Streamlit Cloud gehoert dir kein
