@@ -1035,6 +1035,7 @@ class Visualizer:
         # Schon gezogene Masslinien samt Hilfslinien. Zwei sich kreuzende
         # Masse liest niemand - jede neue weicht ihnen aus.
         mlinien = []
+        vers_eng = []     # Verspruenge, deren Masse in den Block muessen
         dn_zuletzt = [None]   # DN nur beschriften, wo sie wechselt
         alles = modus == "Alles"
         # Bauteilnummern und Bemassung gehoeren beide zur Aufmass-Ansicht, sind
@@ -1271,10 +1272,13 @@ class Visualizer:
             if it["part"] == "Versprung" and z_nummer:
                 # Figur immer, Zahlen nur bei z_mass - siehe _versprung_bau.
                 segs_v = by_row[it["row"]]
-                Visualizer._versprung_bau(
+                eng = Visualizer._versprung_bau(
                     ax, iso, segs_v[1] if len(segs_v) > 2 else segs_v[0],
                     segs_v[0]["d"], it["vers"], span, belegt, mlinien, off,
                     masse=z_mass)
+                if eng:
+                    # Passte nicht an die Figur - sammeln fuer den Block.
+                    vers_eng.append((it["row"], it["vers"]["winkel"], eng))
                 Visualizer._label_frei(
                     ax, mid, p, off * 0.75,
                     "%d  Versprung %g°" % (it["row"], it["vers"]["winkel"]),
@@ -1458,6 +1462,7 @@ class Visualizer:
         ax.text(cx, cy + rad * 1.02, "oben", ha='center', va='bottom',
                 fontsize=7.5, color='#94a3b8', zorder=7, clip_on=False)
 
+        Visualizer._versprung_kasten(ax, vers_eng, xs, ys, span)
         ax.set_aspect('equal', 'box')
         ax.axis('off')
         ax.margins(0.13)
@@ -1970,7 +1975,7 @@ class Visualizer:
     @staticmethod
     def _mass_linie(ax, a, b, text, span, belegt, farbe='#334155', fs=8.0,
                     grund=0.042, stufen=5, linien=None, vorzug=0.0,
-                    schritt=0.034):
+                    schritt=0.034, zeichnen=True, luft=0.012):
         """Masslinie wie auf einer Fertigungsisometrie.
 
         Duenne Linie parallel zum Rohr, **dicht daneben** - nicht in einer Bahn
@@ -1986,7 +1991,7 @@ class Visualizer:
         dx, dy = b[0] - a[0], b[1] - a[1]
         n = math.hypot(dx, dy)
         if n < 1e-9:
-            return
+            return True
         u = (dx / n, dy / n)
         p = (-u[1], u[0])
         winkel = math.degrees(math.atan2(dy, dx))
@@ -2044,9 +2049,13 @@ class Visualizer:
             A = (a[0] + p[0] * off, a[1] + p[1] * off)
             B = (b[0] + p[0] * off, b[1] + p[1] * off)
             M = ((A[0] + B[0]) / 2.0, (A[1] + B[1]) / 2.0)
+            # luft = geforderter Freiraum ringsum. Fuer die Trockenprobe
+            # eines Versprungs wird mehr verlangt als beim Zeichnen: dort
+            # geht es nicht um "beruehrt sich", sondern um "ist noch zu
+            # lesen". Zahlen, die auf Kante stehen, sind es nicht.
             r = Visualizer._weiter(
                 Visualizer._txt_rect(M, text, fs, span, winkel),
-                span * 0.012)
+                span * luft)
             ueb = Visualizer._ueberlappung(r, belegt)
             vz = 1.0 if off >= 0 else -1.0
             pruef = [(A, B)]
@@ -2069,13 +2078,24 @@ class Visualizer:
                     + kreuze * gew + ueb)
             if note <= 0.0:
                 belegt.append(r)
-                _zeichnen(off)
-                return
+                if zeichnen:
+                    _zeichnen(off)
+                return True
             if bestes is None or note < bestes[0]:
-                bestes = (note, off, r)
-        _n, off, r = bestes
+                bestes = (note, off, r, ueb)
+        # Keine Lage ist ganz sauber. Gezeichnet wird trotzdem - an der am
+        # wenigsten schlimmen Stelle.
+        #
+        # Der Rueckgabewert meldet nur, ob der **Text** frei liegt, nicht ob
+        # Linien sich kreuzen. Beim Staffeln kreuzen die Hilfslinien des
+        # aeusseren Masses die inneren zwangslaeufig - das ist normal und
+        # waere als "passt nicht" ein Fehlalarm. Unlesbar wird es erst,
+        # wenn Zahl auf Zahl liegt.
+        _n, off, r, ueb = bestes
         belegt.append(r)
-        _zeichnen(off)
+        if zeichnen:
+            _zeichnen(off)
+        return ueb <= 0
 
     @staticmethod
     def _kettenmass(ax, pts, texte, span, belegt, farbe='#334155', fs=7.4,
@@ -2387,41 +2407,114 @@ class Visualizer:
         mx = sum(q[0] for q in punkte) / len(punkte)
         my = sum(q[1] for q in punkte) / len(punkte)
 
-        def masz(X, Y, txt, grund, weg_von=None, schritt=0.034):
+        def masz(X, Y, txt, grund, weg_von=None, schritt=0.034,
+                 ziel=None, lin=None, zeichnen=True, luft=0.012):
             """weg_von: Punkt, von dem das Mass wegzeigen soll. Fuer die
             Kanten ist das der Mittelpunkt der Figur; fuer den Rohrweg die
             freie Ecke - das Rohr hat die Figur auf einer Seite, und auf der
-            anderen ist Platz."""
+            anderen ist Platz.
+
+            ziel/lin/zeichnen sind fuer die Trockenprobe: dann wird auf
+            Kopien gerechnet und nichts aufs Blatt gebracht.
+            """
             dx, dy = Y[0] - X[0], Y[1] - X[1]
             n_ = math.hypot(dx, dy)
             if n_ < span * 0.02:
-                return
+                return True
             px, py = -dy / n_, dx / n_
             wx, wy = weg_von if weg_von is not None else (mx, my)
             aussen = (((X[0] + Y[0]) / 2.0 - wx) * px +
                       ((X[1] + Y[1]) / 2.0 - wy) * py)
-            Visualizer._mass_linie(ax, X, Y, txt, span, belegt,
-                                   farbe='#0369a1', fs=6.8, grund=grund,
-                                   stufen=6, linien=mlin, schritt=schritt,
-                                   vorzug=1.0 if aussen >= 0 else -1.0)
+            return Visualizer._mass_linie(
+                ax, X, Y, txt, span, belegt if ziel is None else ziel,
+                farbe='#0369a1', fs=6.8, grund=grund, stufen=6,
+                linien=mlin if lin is None else lin, schritt=schritt,
+                vorzug=1.0 if aussen >= 0 else -1.0, zeichnen=zeichnen,
+                luft=luft)
 
-        # Dicht an die Kathete, nicht auf sie: die Zahl wuerde sonst auf der
-        # Schraffur liegen und matschig werden. Der Grundabstand von 0.048 ist
-        # fuer Masse **am Rohr** gedacht - das ist ein dicker Strich und
-        # braucht Luft. Eine Dreieckskante ist ein Haarstrich, da reicht ein
-        # Drittel davon, und ausgewichen wird in kleineren Schritten.
         # Die **Schraffur bleibt auch ohne Masse** stehen: sie zeigt, wohin
         # der Versprung springt. Ohne sie ist er auf dem Blatt nur ein Knick
         # wie jeder andere, und man sieht nicht mehr, dass das Rohr zur
         # Seite UND nach oben geht. Ausgeblendet werden nur die Zahlen -
         # ein Blatt zum Selbst-Eintragen, auf dem die Form trotzdem steht.
         if not masse:
-            return
-        for X, Y, txt in kanten:
-            masz(X, Y, txt, 0.016, schritt=0.020)
+            return None
+
+        # Dicht an die Kathete, nicht auf sie: die Zahl wuerde sonst auf der
+        # Schraffur liegen und matschig werden. Der Grundabstand von 0.048 ist
+        # fuer Masse **am Rohr** gedacht - das ist ein dicker Strich und
+        # braucht Luft. Eine Dreieckskante ist ein Haarstrich, da reicht ein
+        # Drittel davon, und ausgewichen wird in kleineren Schritten.
         # Der Rohrweg gehoert ans Rohr, nicht auf den Rahmen.
-        masz(rohr[0], rohr[1], "Rohrweg  " + _laengentext(vers["travel"]), 0.026,
-             weg_von=fuss)
+        auftrag = [(X, Y, txt, 0.016, None, 0.020) for X, Y, txt in kanten]
+        auftrag.append((rohr[0], rohr[1],
+                        "Rohrweg\u2007 " + _laengentext(vers["travel"]),
+                        0.026, fuss, 0.034))
+
+        # Erst **trocken** pruefen, ob alle Zahlen frei liegen koennen. Die
+        # Platzsuche gibt nie auf - sie zeichnet notfalls mitten in die
+        # Nachbarzahl. Zwei Verspruenge dicht hintereinander bringen aber
+        # zehn Zahlen auf einen Fingerbreit, und dann ist nichts mehr zu
+        # lesen. Die Entscheidung "an die Figur oder in den Kasten" muss
+        # also fallen, BEVOR die erste Zahl auf dem Blatt steht.
+        probe = list(belegt)
+        probe_lin = list(mlin) if mlin is not None else None
+        passt = all(
+            masz(X, Y, t, g, weg_von=wv, schritt=sch,
+                 ziel=probe, lin=probe_lin, zeichnen=False, luft=0.030)
+            for X, Y, t, g, wv, sch in auftrag)
+        if passt:
+            for X, Y, t, g, wv, sch in auftrag:
+                masz(X, Y, t, g, weg_von=wv, schritt=sch)
+            return None
+        # Kein Platz: die Zahlen wandern in den Detailkasten neben die
+        # Zeichnung. So steht es auch auf echten Fertigungsisometrien - die
+        # Figur traegt nur ihre Nummer.
+        return [t for _X, _Y, t, _g, _wv, _s in auftrag]
+
+    @staticmethod
+    def _versprung_kasten(ax, eintraege, xs, ys, span):
+        """Versprung-Masse im Detailblock statt im Gedraenge.
+
+        Zwei Verspruenge dicht hintereinander bringen zehn Zahlen auf einen
+        Fingerbreit. Die Platzsuche der Masslinie gibt nie auf - sie
+        zeichnet notfalls mitten in die Nachbarzahl. Passt ein Versprung
+        nicht sauber an seine Figur, stehen seine Masse darum hier.
+
+        So steht es auch auf echten Fertigungsisometrien: die Figur am Rohr
+        traegt nur ihre Nummer, die Masse stehen im Detailblock. Das
+        skaliert - zehn Verspruenge sind zehn Zeilen statt vierzig
+        uebereinanderliegender Zahlen.
+
+        Der Block liegt UNTER der Leitung, nicht daneben: nach unten ist auf
+        einer Iso immer Platz, zur Seite waechst die Leitung selbst.
+        """
+        if not eintraege:
+            return
+        zeilen = ["%d\u2007 Versprung %g\u00b0\u2007\u2007 %s"
+                  % (nr, winkel, "\u2007\u00b7\u2007".join(masse))
+                  for nr, winkel, masse in eintraege]
+        fs = 6.8
+        zeil = span * 0.055
+        # Breite mit demselben Modell wie die Platzsuche schaetzen, statt
+        # mit einer zweiten Faustformel: sonst wird der Kasten breiter als
+        # die Leitung und staucht die ganze Zeichnung.
+        laengste = max(zeilen, key=len)
+        r_ = Visualizer._txt_rect((0.0, 0.0), laengste, fs, span)
+        breit = (r_[2] - r_[0]) + span * 0.05
+        hoch = zeil * (len(zeilen) + 0.9)
+        x0 = min(xs)
+        y0 = min(ys) - span * 0.14
+        ax.add_patch(mpatches.Rectangle(
+            (x0, y0 - hoch), breit, hoch, fc='white', ec='#0369a1',
+            lw=0.9, zorder=7))
+        ax.text(x0 + span * 0.025, y0 - zeil * 0.55,
+                "Verspr\u00fcnge", fontsize=fs - 0.6, color='#64748b',
+                va='center', ha='left', zorder=8)
+        for i, t in enumerate(zeilen):
+            ax.text(x0 + span * 0.025, y0 - zeil * (i + 1.5), t,
+                    fontsize=fs, color='#0369a1', va='center', ha='left',
+                    zorder=8)
 
     @staticmethod
     def _part_symbol(ax, part, a, b, mid, u, p, s, ends=None):
