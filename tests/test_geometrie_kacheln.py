@@ -187,3 +187,43 @@ class TestNeueRechnungen(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRundungsreste(unittest.TestCase):
+    """Ein Hauch unter null ist nicht negativ.
+
+    Anlass von der Baustelle: Passstueck mit Laenge 500, Seite 500,
+    Hoehe 0 bei 45 Grad geht **genau** auf. Die App warnte trotzdem
+    "Die zwei Boegen brauchen mehr Baulaenge, als dX hergibt" - und
+    zeigte in derselben Zeile "-0.0 mm" an. Grund: tan(45 Grad) wird
+    im Binaersystem nicht exakt 1, also kam 500,00000000000006 heraus
+    und die Differenz war -0,00000000000006 mm.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        with io.open(DATA, encoding="utf-8") as f:
+            cls.calc = PipeCalculator(pd.DataFrame(json.load(f)))
+
+    def test_passstueck_das_genau_aufgeht_meldet_keinen_fehler(self):
+        sp = self.calc.calculate_spool_3d(500, 500, 0, 45)
+        self.assertLess(
+            abs(sp["run_vs_dx"]), app.MASS_TOLERANZ,
+            "sollte als 'geht auf' durchgehen, ist aber %r" % sp["run_vs_dx"])
+        self.assertEqual(
+            app._glatt(sp["run_vs_dx"]), 0.0,
+            "wird als %r angezeigt - '-0.0 mm' sieht nach Fehler aus"
+            % app._glatt(sp["run_vs_dx"]))
+
+    def test_echter_platzmangel_wird_weiter_gemeldet(self):
+        """Die Toleranz darf den echten Fall nicht verschlucken."""
+        sp = self.calc.calculate_spool_3d(300, 500, 0, 45)
+        self.assertLess(
+            sp["run_vs_dx"], -app.MASS_TOLERANZ,
+            "500 mm Versatz brauchen 500 mm Laenge, da sind nur 300 - "
+            "das muss eine Warnung geben (ist: %r)" % sp["run_vs_dx"])
+
+    def test_toleranz_bleibt_unter_dem_messbaren(self):
+        """0,05 mm misst am Rohr niemand. Waere die Toleranz grob,
+        wuerde sie echte Fehlmasse verschlucken."""
+        self.assertTrue(0 < app.MASS_TOLERANZ <= 0.1)

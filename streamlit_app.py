@@ -33,6 +33,31 @@ from modules.help_texts import render_tool_help
 from modules.piktogramme import kachel_png
 from modules import welding_ref as wr
 
+# --------------------------------------------------------------------
+# Unterhalb dieser Grenze gibt es am Rohr keinen Unterschied.
+#
+# Anlass: Passstueck mit Laenge 500, Seite 500, Hoehe 0, 45 Grad. Das
+# geht **genau** auf - 500 mm Versatz bei 45 Grad brauchen genau 500 mm
+# Laenge. Der Rechner kommt aber auf 500,00000000000006, weil tan(45
+# Grad) im Binaersystem nicht exakt 1 wird (45 Grad muessen erst ins
+# Bogenmass, und das geht nie glatt auf - wie 1 geteilt durch 3).
+# Die verbleibende Laenge war damit -0,00000000000006 mm, die Pruefung
+# "kleiner als null" schlug an, und die App warnte vor einem Problem,
+# das es nicht gab.
+#
+# Also nicht "kleiner als null" fragen, sondern "nennenswert kleiner".
+MASS_TOLERANZ = 0.05        # mm
+
+
+def _glatt(wert):
+    """Winzige Rundungsreste zu echter Null machen.
+
+    Sonst steht auf dem Schirm "-0.0 mm", und das sieht nach einem
+    Fehler aus, obwohl es genau aufgeht.
+    """
+    return 0.0 if abs(float(wert)) < MASS_TOLERANZ else float(wert)
+
+
 st.set_page_config(
     page_title="PipeCraft",
     page_icon="🏗️",
@@ -334,7 +359,7 @@ def render_smart_saw(calc: PipeCalculator, df: pd.DataFrame, current_dn: int, pn
                 res = st.session_state.last_calc_result
                 st.divider()
                 
-                if res['final'] < 0:
+                if res['final'] < -MASS_TOLERANZ:
                     st.error(f"⚠️ Negativmaß! ({res['final']:.1f} mm)")
                 else:
                     st.metric("Sägelänge (Z)", f"{res['final']:.1f} mm")
@@ -1935,7 +1960,7 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
 
                 st.info(f"Benötigte Baulänge (Run): {res['run_length']:.1f} mm · "
                         f"Verdrehung (Roll) {res['roll_angle']:.1f}°")
-                if res['cut_length'] < 0:
+                if res['cut_length'] < -MASS_TOLERANZ:
                     st.warning("⚠️ Negatives Zuschnittmaß – die zwei Bögen brauchen mehr "
                                "Weg, als der Versatz hergibt. Steileren Bogenwinkel wählen.")
 
@@ -2279,12 +2304,15 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                         m3.metric("Rohrweg Mitte-Mitte", f"{sp['travel']:.1f} mm")
                         m4.metric("Verdrehung (Roll)", f"{sp['roll_angle']:.1f}°")
                         st.caption(f"Baulänge in Laufrichtung {sp['run']:.1f} mm; "
-                                   f"verbleibende gerade Länge auf ΔX ≈ {sp['run_vs_dx']:.1f} mm. "
+                                   f"verbleibende gerade Länge auf ΔX ≈ {_glatt(sp['run_vs_dx']):.1f} mm. "
                                    f"Zwei Bögen à {sp['elbow_deg']:.0f}°.")
-                        if sp['run_vs_dx'] < 0:
+                        if sp['run_vs_dx'] < -MASS_TOLERANZ:
                             st.warning("⚠️ Die zwei Bögen brauchen mehr Baulänge, als ΔX hergibt "
                                        "(verbleibende Länge negativ). Steileren Bogenwinkel wählen "
                                        "oder den Versatz anders aufteilen.")
+                        elif _glatt(sp['run_vs_dx']) == 0.0:
+                            st.success("Geht genau auf – die zwei Bögen füllen ΔX "
+                                       "vollständig aus, kein gerades Rohr dazwischen.")
                 if not sp.get("straight"):
                     # **Nicht** dx an die 3D-Ansicht geben, sondern den
                     # Bogenlauf: beide Zeichnungen beschriften ihre
