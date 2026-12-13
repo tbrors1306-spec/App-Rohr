@@ -80,5 +80,64 @@ class TestAnsichten(unittest.TestCase):
         self.assertIn("13", self._bild("Aufmass & Saegen", masse=False))
 
 
+class TestVersprungOhneMasse(unittest.TestCase):
+    """Die Schraffur zeigt, wohin der Versprung springt - und bleibt.
+
+    Von der Baustelle: "ich will auch wenn ich Masse ausblende, dass der
+    Versprung trotzdem schraffiert bleibt, damit man sieht wo er hin
+    springt." Vorher hing die ganze Figur am Mass-Schalter: ohne Masse
+    war ein Versprung auf dem Blatt nur ein Knick wie jeder andere, und
+    man sah nicht mehr, dass das Rohr zur Seite UND nach oben geht.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        with io.open(DATA, encoding="utf-8") as f:
+            calc = PipeCalculator(pd.DataFrame(json.load(f)))
+        teile = [{"Bauteil": "Rohr", "Mass (mm)": 2500, "Einheit": "mm"},
+                 {"Bauteil": "Versprung", "Mass (mm)": 800, "Seite (mm)": 600,
+                  "Winkel": 45, "Richtung": "Hoch", "Einheit": "mm"},
+                 {"Bauteil": "Rohr", "Mass (mm)": 2000, "Einheit": "mm"}]
+        cls.sp = calc.build_spool(teile, 300, "PN16", dir_start="O")
+
+    def _bild(self, masse):
+        return Visualizer.plot_spool(self.sp, "", modus="Aufmass & Saegen",
+                                     masse=masse)
+
+    @staticmethod
+    def _schraffur(fig):
+        return sum(1 for l in fig.axes[0].lines if l.get_color() == "#7c8da3")
+
+    def test_schraffur_bleibt_ohne_masse(self):
+        self.assertGreater(self._schraffur(self._bild(False)), 0,
+                           "ohne Masse ist der Versprung nur noch ein Knick")
+
+    def test_beide_flaechen_bleiben(self):
+        """Nicht nur das senkrechte Dreieck - auch das liegende Rechteck.
+        Erst beide zusammen zeigen, dass es zur Seite UND nach oben geht."""
+        import math as _m
+        winkel = set()
+        for l in self._bild(False).axes[0].lines:
+            if l.get_color() != "#7c8da3":
+                continue
+            x, y = l.get_xdata(), l.get_ydata()
+            if len(x) == 2:
+                winkel.add(round(_m.degrees(
+                    _m.atan2(y[1] - y[0], x[1] - x[0])) % 180.0, 1))
+        self.assertGreaterEqual(len(winkel), 2,
+                                "nur eine Schraffurrichtung - eine der "
+                                "beiden Flaechen fehlt")
+
+    def test_die_zahlen_sind_trotzdem_weg(self):
+        """Sonst waere der Schalter wirkungslos."""
+        txt = _texte(self._bild(False))
+        self.assertFalse([t for t in txt if "Rohrweg" in t])
+        self.assertNotIn("800", txt)
+
+    def test_mit_masse_stehen_sie_wieder_da(self):
+        txt = _texte(self._bild(True))
+        self.assertTrue([t for t in txt if "Rohrweg" in t])
+
+
 if __name__ == "__main__":
     unittest.main()

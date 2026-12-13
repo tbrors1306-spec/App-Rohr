@@ -1269,11 +1269,12 @@ class Visualizer:
             belegt.append((mid[0] - s_it, mid[1] - s_it,
                            mid[0] + s_it, mid[1] + s_it))
             if it["part"] == "Versprung" and z_nummer:
-                if z_mass:
-                    segs_v = by_row[it["row"]]
-                    Visualizer._versprung_bau(
-                        ax, iso, segs_v[1] if len(segs_v) > 2 else segs_v[0],
-                        segs_v[0]["d"], it["vers"], span, belegt, mlinien, off)
+                # Figur immer, Zahlen nur bei z_mass - siehe _versprung_bau.
+                segs_v = by_row[it["row"]]
+                Visualizer._versprung_bau(
+                    ax, iso, segs_v[1] if len(segs_v) > 2 else segs_v[0],
+                    segs_v[0]["d"], it["vers"], span, belegt, mlinien, off,
+                    masse=z_mass)
                 Visualizer._label_frei(
                     ax, mid, p, off * 0.75,
                     "%d  Versprung %g°" % (it["row"], it["vers"]["winkel"]),
@@ -2236,7 +2237,8 @@ class Visualizer:
             t += abstand
 
     @staticmethod
-    def _versprung_bau(ax, iso, l_diag, d_lauf, vers, span, belegt, mlin, off):
+    def _versprung_bau(ax, iso, l_diag, d_lauf, vers, span, belegt, mlin,
+                       off, masse=True):
         """Versatz als **zwei schraffierte Flaechen** - so, wie er auf einer
         Fertigungsisometrie steht.
 
@@ -2408,6 +2410,13 @@ class Visualizer:
         # fuer Masse **am Rohr** gedacht - das ist ein dicker Strich und
         # braucht Luft. Eine Dreieckskante ist ein Haarstrich, da reicht ein
         # Drittel davon, und ausgewichen wird in kleineren Schritten.
+        # Die **Schraffur bleibt auch ohne Masse** stehen: sie zeigt, wohin
+        # der Versprung springt. Ohne sie ist er auf dem Blatt nur ein Knick
+        # wie jeder andere, und man sieht nicht mehr, dass das Rohr zur
+        # Seite UND nach oben geht. Ausgeblendet werden nur die Zahlen -
+        # ein Blatt zum Selbst-Eintragen, auf dem die Form trotzdem steht.
+        if not masse:
+            return
         for X, Y, txt in kanten:
             masz(X, Y, txt, 0.016, schritt=0.020)
         # Der Rohrweg gehoert ans Rohr, nicht auf den Rahmen.
