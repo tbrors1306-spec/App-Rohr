@@ -348,6 +348,29 @@ def _zeichne(ax, art):
             p = (mitte[0] + r * math.cos(t), mitte[1] + r * math.sin(t))
             _naht(ax, p, (-math.sin(t), math.cos(t)), breite=b)
 
+    elif art == "knickstoss":
+        # Zwei gerade Rohre, EINE Naht, ein leichter Knick. Der Unterschied
+        # zum Segment-Bogen daneben: dort viele Stuecke um eine Kurve, hier
+        # genau zwei an einem Stoss. Darum spitze Ecke ohne Radius und die
+        # Naht als einziges rotes Zeichen - sie ist der ganze Vorgang.
+        #
+        # Der Knick ist mit rund 24 Grad viel groesser gezeichnet als in
+        # Wirklichkeit (dort sind es zwei bis zehn). Bei vier Grad saehe die
+        # Kachel aus wie ein gerades Rohr, und das Bild soll zeigen, worum
+        # es geht, nicht massstaeblich sein.
+        ecke = (0.44, 0.26)
+        bahn = [(-0.04, 0.26), ecke, (0.96, 0.26 + 0.46)]
+        _rohr(ax, bahn, r=0.0, ecken="miter")
+        # Naht in der Winkelhalbierenden - genau so steht der Schnitt auch
+        # am Rohr.
+        import numpy as _np
+        v1 = _np.array(ecke) - _np.array(bahn[0], dtype=float)
+        v2 = _np.array(bahn[2], dtype=float) - _np.array(ecke)
+        v1, v2 = v1 / _np.linalg.norm(v1), v2 / _np.linalg.norm(v2)
+        _naht(ax, ecke, tuple((v1 + v2) / _np.linalg.norm(v1 + v2)),
+              breite=_BREITE * 1.12)
+        _winkelmass(ax, ecke, (1.0, 0.0), tuple(v2), "\u03b1", r=0.24)
+
     elif art in ("stutzen", "stutzen_schraeg", "verschneidung"):
         # Der Stutzen wird **unter** dem Hauptrohr gezeichnet und vom
         # Hauptrohr ueberdeckt. Sonst sieht man seine runde Endkappe

@@ -119,18 +119,19 @@ class TestDrucktabelle(unittest.TestCase):
         self.assertIn("Ausdrucken", st.checkbox_label)
         self.assertTrue(st.checkbox_kwargs.get("help"))
 
-    def test_alle_drei_anreisswerkzeuge_benutzen_die_funktion(self):
-        """Stutzen, Stutzen schraeg und Rohr-Verschneidung geben Stationen aus.
-        Kommt ein viertes Werkzeug dazu, faellt hier auf, wenn es vergessen
-        wurde."""
+    def test_alle_anreisswerkzeuge_benutzen_die_funktion(self):
+        """Stutzen, Stutzen schraeg, Rohr-Verschneidung und Knickstoss geben
+        Stationen aus. Kommt ein weiteres Werkzeug dazu, faellt hier auf,
+        wenn es vergessen wurde."""
         import io
         from pathlib import Path
+        schluessel = ('"druck_stutzen"', '"druck_stutzen_schraeg"',
+                      '"druck_verschneidung"', '"druck_knickstoss"')
         quelle = io.open(Path(app.__file__), encoding="utf-8").read()
-        self.assertEqual(quelle.count("_anreiss_tabelle("), 4,
-                         "erwartet: Definition + drei Aufrufe")
-        for schluessel in ('"druck_stutzen"', '"druck_stutzen_schraeg"',
-                           '"druck_verschneidung"'):
-            self.assertIn(schluessel, quelle)
+        self.assertEqual(quelle.count("_anreiss_tabelle("), len(schluessel) + 1,
+                         "erwartet: Definition + ein Aufruf je Werkzeug")
+        for s in schluessel:
+            self.assertIn(s, quelle)
 
 
 if __name__ == "__main__":

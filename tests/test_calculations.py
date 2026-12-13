@@ -97,9 +97,24 @@ class TestPipeCalculator(unittest.TestCase):
         self.assertGreater(tilt['h_max'], flat['h_max'])
 
     def test_equal_pipe_miter_90(self):
-        m = self.calc.calculate_equal_pipe_miter(100, 90, 24)
-        self.assertAlmostEqual(m['miter_angle'], 45.0, places=3)
-        self.assertAlmostEqual(m['h_peak'], 114.3, places=1)          # = OD
+        """Zwei Faelle, zwei Formen - frueher rechnete die App beide gleich.
+
+        Aufgesetzt (Lateral) ist der Schnitt ein Sattel: die Zunge ragt um
+        einen RADIUS tiefer als die Ferse. Stumpf gegeneinander (Y) ist er
+        eine ebene Gehrung ueber den ganzen DURCHMESSER. Der alte Test hielt
+        fuer den Lateral den Durchmesser fest - das war die Gehrung, nicht
+        der Sattel.
+        """
+        lat = self.calc.calculate_equal_pipe_miter(100, 90, 24,
+                                                   "Abzweig / Lateral")
+        self.assertFalse(lat['eben'])
+        self.assertIsNone(lat['miter_angle'], "ein Sattel hat keine Gehrung")
+        self.assertAlmostEqual(lat['h_peak'], 114.3 / 2.0, places=1)   # Radius
+
+        y = self.calc.calculate_equal_pipe_miter(100, 90, 24, "Y symmetrisch")
+        self.assertTrue(y['eben'])
+        self.assertAlmostEqual(y['miter_angle'], 45.0, places=3)
+        self.assertAlmostEqual(y['h_peak'], 114.3, places=1)           # = OD
 
     def test_equal_pipe_miter_bad_angle(self):
         self.assertIn("error", self.calc.calculate_equal_pipe_miter(100, 200))

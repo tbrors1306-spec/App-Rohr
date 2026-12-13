@@ -227,6 +227,37 @@ HELP = {
             "Schnitte am Rohr."
         ),
     },
+    "geo_knickstoss": {
+        "title": "Knickstoß (zwei Rohre gegehrt)",
+        "what": (
+            "Ein Richtungswechsel **ohne Formteil**: beide Rohre bekommen dieselbe "
+            "Gehrung und werden stumpf zusammengeschweißt. Zwei Grad je Rohr ergeben "
+            "vier Grad Knick. Das ist der Weg, eine Trasse einem flachen Bogen folgen "
+            "zu lassen, wenn weder Biegemaschine noch Formteil da ist.\n\n"
+            "Der Unterschied zum Segment-Bogen: dort viele Stücke um eine Kurve mit "
+            "festem Radius, hier genau zwei Rohre an einer Naht. Bei gleichem "
+            "Durchmesser ist der Schnitt eine **ebene** Gehrung – kein Sattel."
+        ),
+        "fields": {
+            "Nennweite": "Rohrgröße (DN) beider Rohre – sie müssen gleich sein.",
+            "Was gibst du vor?": "An der Säge denkt man in der Gehrung je Rohr, an der Trasse im Knick an der Naht. Beides geht; der Rechner setzt den Faktor 2 selbst.",
+            "Gehrung je Rohr / Knick gesamt": "Üblich sind 1° bis 5° je Rohr. Je größer, desto mehr Material geht weg und desto schwerer wird die Naht.",
+            "Stangenlänge": "Nur für die Frage, wie weit der Knick trägt – Vorgabe 12 m.",
+        },
+        "result": (
+            "**Sägeblatt-Neigung** = der Winkel, den du an der Säge einstellst, an "
+            "beiden Rohren gleich. **Knick an der Naht** = das Doppelte davon. "
+            "**Abtrag Ferse→Zunge** = der Höhenunterschied des Schnitts über den "
+            "Durchmesser; danach wird angerissen. Ohne Schablone geht es über "
+            "Rücken und Bauch: am Rücken so viel länger, am Bauch so viel kürzer "
+            "als das Achsmaß. **Versatz auf 12 m** sagt, wie weit ein einzelner "
+            "Stoß die Leitung seitlich bringt, **Stöße für 90°**, wie viele du für "
+            "einen Viertelkreis brauchst.\n\n"
+            "Alle Werte sind Richtwerte. Ob ein Knickstoß an dieser Stelle "
+            "überhaupt zulässig ist, steht in der Projektspezifikation – "
+            "viele Regelwerke begrenzen den Knick je Naht."
+        ),
+    },
     "geo_stutzen": {
         "title": "Stutzen-Abwicklung (Sattelschnitt)",
         "what": (

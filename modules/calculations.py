@@ -155,34 +155,74 @@ class PipeCalculator:
                                    num_stations: int = 24,
                                    mode: str = "Abzweig / Lateral") -> Dict[str, Any]:
         """Verschneidung zweier Rohre mit GLEICHEM Durchmesser.
-        Bei gleichem Ø liegt die Schnittkurve in der Winkelhalbierenden-Ebene –
-        also ein ebener Gehrungsschnitt.
 
-        axis_angle_deg : Winkel zwischen den Rohrachsen (90° = rechtwinkliger Abzweig).
-        mode 'Abzweig / Lateral' : ein Rohr wird eingeschweißt, Gehrung = (180-α)/2.
-        mode 'Y symmetrisch'     : beide Rohre gleich, je Gehrung = α/2 zur Mittelachse.
+        axis_angle_deg : Winkel zwischen den Rohrachsen (90° = rechtwinkliger
+                         Abzweig).
+
+        Die beiden Faelle sind geometrisch NICHT dasselbe, auch wenn das
+        frueher hier so gerechnet wurde:
+
+        'Y symmetrisch' - die zwei Rohre stossen stumpf gegeneinander. Der
+          Schnitt liegt in der Winkelhalbierenden-Ebene und ist damit wirklich
+          EBEN: eine Gehrung, Neigung (180-a)/2 zur Querschnittsebene.
+          (Frueher wurde hier a/2 angezeigt - also das Gegenstueck. Die
+          Schablone stimmte, die Zahl daneben nicht.)
+
+        'Abzweig / Lateral' - ein Rohr wird auf das durchgehende aufgesetzt.
+          Hier ist der Schnitt KEINE Gehrung, sondern ein SATTEL aus zwei
+          Ebenenstuecken. Nachgerechnet aus der Zylinderbedingung
+          |P|^2 - (P·d)^2 = r^2: es gibt zwei Loesungsebenen,
+              z = + r cos(phi) · cot(a/2)   und   z = - r cos(phi) · tan(a/2),
+          und das Rohr wird von beiden so weit gekuerzt, wie noetig - also
+          gilt je Umfangswinkel die weiter innen liegende. Dadurch hat die
+          Kurve bei 90 Grad Umfang einen Knick, den eine einzelne Kosinuslinie
+          nicht hat. Frueher lief hier eine glatte Linie durch, die bei
+          DN 300 und 120 Grad den doppelten Abtrag auswies (561 statt 280 mm) -
+          wer danach angerissen hat, hat zu viel weggeschnitten. Nur bei genau
+          90 Grad fallen beide Ebenen zusammen, dort stimmte es.
         """
         r = float(self.get_row(dn)['D_Aussen']) / 2.0
         a = float(axis_angle_deg)
         if not 1.0 < a < 179.0:
             return {"error": "Achswinkel muss zwischen 1° und 179° liegen."}
 
-        if mode.startswith("Y"):
-            miter = a / 2.0                     # je Rohr, zur Mittelachse
-        else:
-            miter = (180.0 - a) / 2.0           # Gehrung des eingeschweißten Rohrs
-
-        # Ebener Schnitt: z(phi) = amp * cos(phi), amp = r / tan(gehrung von der Senkrechten)
-        gamma = math.radians(90.0 - miter)     # Neigung der Schnittebene zur Rohrquerschnittsebene
-        amp = r * math.tan(gamma)
         circ = 2 * math.pi * r
         n = max(8, int(num_stations))
+        eben = bool(mode.startswith("Y"))
+
+        if eben:
+            miter = (180.0 - a) / 2.0           # Saegeblatt-Neigung je Rohr
+            amp = r * math.tan(math.radians(miter))
+            # phi = 0 an der Ferse: dort wird nichts weggenommen.
+            def _h(phi):
+                return amp * (1.0 - math.cos(phi))
+            h_peak = 2.0 * amp
+            null_punkt = "Ferse"
+        else:
+            miter = None                        # ein Sattel hat keine Gehrung
+            c = r / math.tan(math.radians(a / 2.0))
+            d = r * math.tan(math.radians(a / 2.0))
+            # Dieselbe Zaehlweise wie bei der Stutzen-Abwicklung nebenan:
+            # h = 0 dort, wo am MEISTEN weggenommen wird (Ferse, phi = 0,
+            # in Richtung der Hauptrohrachse), und h waechst zur Zunge hin.
+            # Angerissen wird mit einer Linie rundum, von der aus h Richtung
+            # Rohrende abgetragen wird - unter der Kurve bleibt das Rohr
+            # stehen. Bei 90 Grad und gleichem Durchmesser muss dabei genau
+            # dasselbe herauskommen wie beim Stutzen-Rechner; das prueft ein
+            # Test Station fuer Station nach.
+            hoch = max(c, d)
+
+            def _h(phi):
+                cf = math.cos(phi)
+                return hoch - max(c * cf, -d * cf)
+            h_peak = hoch
+            null_punkt = "Ferse"
 
         dev_s, dev_h, stations = [], [], []
         for i in range(n + 1):
             phi = 2 * math.pi * i / n
             s = r * phi
-            h = amp * (1.0 - math.cos(phi))     # 0 an der Ferse, 2*amp an der Zunge
+            h = _h(phi)
             dev_s.append(s); dev_h.append(h)
             if i < n:
                 stations.append({
@@ -190,7 +230,8 @@ class PipeCalculator:
                     "Umfangsmaß s (mm)": round(s, 1), "Abtrag h (mm)": round(h, 2),
                 })
         return {"r": r, "circ": circ, "miter_angle": miter,
-                "h_peak": 2.0 * amp, "num_stations": n,
+                "eben": eben, "null_punkt": null_punkt,
+                "h_peak": h_peak, "num_stations": n,
                 "dev_s": dev_s, "dev_h": dev_h, "stations": stations, "mode": mode}
 
     # ---------------------------------------------- Passstück 3D ------------
@@ -430,6 +471,67 @@ class PipeCalculator:
             "end_back": (radius + od / 2) * t,
             "end_center": radius * t,
             "end_belly": (radius - od / 2) * t,
+        }
+
+    def calculate_miter_joint(self, dn: int, gehrung_deg: float,
+                              stange_mm: float = 12000.0,
+                              num_stations: int = 24) -> Dict[str, Any]:
+        """Knickstoss: zwei gleiche Rohre, beide gegehrt, stumpf verschweisst.
+
+        Der Richtungswechsel ohne Formteil - das, was sonst ein Bogen oder
+        eine Biegemaschine macht. Jedes Rohr bekommt dieselbe Gehrung, dann
+        werden sie zusammengeschweisst; der Knick ist die Summe beider.
+
+        gehrung_deg : Neigung der Schnittflaeche zur Rohr-Querschnittsebene,
+                      also der Winkel, den das Saegeblatt bekommt. Zwei Grad
+                      je Rohr ergeben vier Grad Knick.
+
+        Bei GLEICHEM Durchmesser ist dieser Schnitt wirklich EBEN - eine
+        Gehrung, kein Sattel. Nachgerechnet aus dem Schnitt zweier Zylinder:
+        die Schnittkurve liegt in der Winkelhalbierenden-Ebene. Darum laesst
+        sich der Abtrag mit einer einzigen Kosinuslinie beschreiben.
+
+        Der Zettel braucht drei Dinge:
+          * den Abtrag von der Ferse (0) bis zur Zunge (Maximum),
+          * Ruecken- und Bauchmass zum Achsmass - danach wird an der Saege
+            angerissen, ohne Schablone,
+          * was der Knick auf einer Stangenlaenge an Versatz bringt. Das ist
+            die Zahl, nach der an der Trasse entschieden wird.
+        """
+        r = float(self.get_row(dn)['D_Aussen']) / 2.0
+        g = float(gehrung_deg)
+        if not 0.0 < g < 45.0:
+            return {"error": "Gehrung je Rohr muss zwischen 0\u00b0 und 45\u00b0 "
+                             "liegen (ueblich sind 1\u00b0 bis 5\u00b0)."}
+        t = math.tan(math.radians(g))
+        knick = 2.0 * g
+        versatz = float(stange_mm) * math.tan(math.radians(knick))
+        n = max(8, int(num_stations))
+
+        dev_s, dev_h, stations = [], [], []
+        for i in range(n + 1):
+            phi = 2 * math.pi * i / n
+            s = r * phi
+            h = r * t * (1.0 - math.cos(phi))   # 0 an der Ferse, 2rt an der Zunge
+            dev_s.append(s)
+            dev_h.append(h)
+            if i < n:
+                stations.append({
+                    "Nr": i, "Winkel": f"{zahl(math.degrees(phi), 0)}\u00b0",
+                    "Umfangsma\u00df s (mm)": round(s, 1),
+                    "Abtrag h (mm)": round(h, 2),
+                })
+        return {
+            "dn": int(dn), "r": r, "od": 2.0 * r, "circ": 2 * math.pi * r,
+            "gehrung": g, "knick": knick,
+            "abtrag": 2.0 * r * t,              # Ferse bis Zunge
+            "halb": r * t,                      # Ruecken/Bauch zum Achsmass
+            "stange": float(stange_mm),
+            "versatz": versatz,
+            "versatz_je_m": 1000.0 * math.tan(math.radians(knick)),
+            "stoesse_90": math.ceil(90.0 / knick) if knick > 0 else 0,
+            "num_stations": n, "dev_s": dev_s, "dev_h": dev_h,
+            "stations": stations,
         }
 
     @staticmethod

@@ -1749,6 +1749,7 @@ GEO_FAELLE = [
         ("bogen_schneiden", "bogen_schneiden", "Bogen schneiden",
          "90° auf X° kürzen"),
         ("segment", "segment", "Segment-Bogen", "Lobster Back"),
+        ("knickstoss", "knickstoss", "Knickstoß", "zwei Rohre gegehrt"),
     ]),
     ("Stutzen & Verschneidung", [
         ("stutzen", "stutzen", "Stutzen", "Abwicklung senkrecht"),
@@ -2055,6 +2056,88 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 "Die 2 Endstücke sind halbe Segmente, damit die Anschlüsse gerade sind."
             )
 
+    if fall == "knickstoss":
+        st.markdown("##### Knickstoß – zwei Rohre gegehrt")
+        st.caption("Richtungswechsel ohne Formteil: beide Rohre bekommen dieselbe "
+                   "Gehrung und werden stumpf zusammengeschweißt. Der Knick ist "
+                   "die Summe aus beiden.")
+        render_tool_help("geo_knickstoss")
+        c_in, c_out = st.columns([1, 1.5])
+        with c_in:
+            with st.container(border=True):
+                dn_k = st.selectbox("Nennweite (beide Rohre)", df['DN'],
+                                    index=8, key="knick_dn")
+                # Beides erlauben: an der Säge denkt man in der Gehrung, an
+                # der Trasse im Knick. Umrechnen soll der Rechner, nicht der
+                # Kopf - Faktor zwei ist genau die Stelle, an der man sich
+                # vertut.
+                art_k = st.radio("Was gibst du vor?",
+                                 ["Gehrung je Rohr", "Knick gesamt"],
+                                 horizontal=True, key="knick_art")
+                if art_k.startswith("Gehrung"):
+                    g_k = st.number_input("Gehrung je Rohr (°)", min_value=0.1,
+                                          max_value=44.9, value=2.0, step=0.5,
+                                          key="knick_g")
+                else:
+                    kn_k = st.number_input("Knick gesamt (°)", min_value=0.2,
+                                           max_value=89.8, value=4.0, step=1.0,
+                                           key="knick_k")
+                    g_k = kn_k / 2.0
+                st_k = st.number_input("Stangenlänge (mm)", min_value=100.0,
+                                       value=12000.0, step=500.0, key="knick_st",
+                                       help="Nur für den Versatz unten - wie weit "
+                                            "ein Knick auf einer Stange trägt.")
+        rk = calc.calculate_miter_joint(dn_k, g_k, st_k)
+        with c_out:
+            if "error" in rk:
+                st.error(rk["error"])
+            else:
+                with st.container(border=True):
+                    st.markdown(f"**Ergebnis — DN {rk['dn']}, Ø außen "
+                                f"{zahl(rk['od'], 1)} mm**")
+                    k1, k2, k3 = st.columns(3)
+                    k1.metric("Sägeblatt-Neigung", f"{zahl(rk['gehrung'], 2)}°",
+                              help="So schräg stellst du das Sägeblatt – an "
+                                   "jedem der beiden Rohre gleich.")
+                    k2.metric("Knick an der Naht", f"{zahl(rk['knick'], 2)}°",
+                              help="Um so viel ändert die Rohrachse ihre "
+                                   "Richtung (= 2 × Sägeblatt-Neigung).")
+                    k3.metric("Abtrag", f"{zahl(rk['abtrag'], 1)} mm",
+                              help="Von der Ferse (dort wird nichts "
+                                   "weggenommen) bis zur Zunge – über den "
+                                   "Durchmesser gemessen.")
+                    st.caption(
+                        f"Zum Anreißen ohne Schablone: ab dem Achsmaß am Rücken "
+                        f"**{zahl(rk['halb'], 1)} mm länger**, am Bauch "
+                        f"**{zahl(rk['halb'], 1)} mm kürzer**. Rücken ist die "
+                        "Seite, zu der der Knick hin *aufmacht*.")
+                with st.container(border=True):
+                    st.markdown("**Was der Knick bringt**")
+                    v1, v2 = st.columns(2)
+                    v1.metric(f"Versatz auf {zahl(rk['stange'] / 1000.0, 1)} m",
+                              f"{zahl(rk['versatz'], 0)} mm")
+                    v2.metric("Stöße für 90°", "%d" % rk["stoesse_90"])
+                    st.caption(
+                        f"Das sind {zahl(rk['versatz_je_m'], 1)} mm je Meter. "
+                        "Richtwert für die Trasse – gilt gemessen ab der Naht, "
+                        "und nur solange die Rohre gerade bleiben.")
+        if "error" not in rk:
+            st.pyplot(Visualizer.plot_template_curve(
+                rk['dev_s'], rk['dev_h'], rk['circ'],
+                f"Schablone Knickstoß · Gehrung {zahl(rk['gehrung'], 2)}°"),
+                width="stretch")
+            _anreiss_tabelle(pd.DataFrame(rk['stations']), "druck_knickstoss", 260)
+            st.caption(
+                "**Mit Schablone:** Anreißlinie rundum anzeichnen, Station 0 "
+                "an die Ferse (die Seite, zu der der Knick *zumacht*). Bei "
+                "jedem `s`-Wert `h` von der Anreißlinie **Richtung Rohrende** "
+                "abtragen, Punkte verbinden, sägen – unter der Linie bleibt "
+                "das Rohr stehen. Dieselbe Zählweise wie beim Stutzen. Das "
+                "zweite Rohr genauso; beide Schnitte sind gleich. Beim Heften "
+                "die Rücken-Seiten gegeneinander legen, sonst knickt es in die "
+                "falsche Richtung. "
+                "**Richtwert – die Spaltvorgabe der WPS geht vor.**")
+
     if fall == "stutzen":
         st.markdown("##### Stutzen-Abwicklung (Sattelschnitt)")
         st.caption(
@@ -2227,7 +2310,12 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
             with st.container(border=True):
                 dn_v = st.selectbox("Nennweite (beide Rohre)", df['DN'], index=8, key="v_dn")
                 mode_v = st.radio("Fall", ["Abzweig / Lateral", "Y symmetrisch"], key="v_mode")
-                ang_v = st.slider("Winkel zwischen den Rohrachsen (°)", 15, 165, 90, 1, key="v_ang")
+                ang_v = st.slider("Winkel zwischen den Rohrachsen (°)", 2, 178, 90, 1,
+                                  key="v_ang",
+                                  help="90° = rechtwinkliger Abzweig. Werte nahe 180° "
+                                       "sind der flache Knick - dafür gibt es die "
+                                       "Kachel „Knickstoß“ mit der Eingabe, die man "
+                                       "an der Säge im Kopf hat.")
                 nst_v = st.select_slider("Stationen", options=[12, 16, 24, 36], value=24, key="v_n")
         rv = calc.calculate_equal_pipe_miter(dn_v, ang_v, nst_v, mode_v)
         with c_out:
@@ -2237,16 +2325,40 @@ def render_geometry_tools(calc: PipeCalculator, df: pd.DataFrame):
                 with st.container(border=True):
                     st.markdown(f"**Ergebnis — DN {dn_v}, Achswinkel {ang_v}°**")
                     m1, m2, m3 = st.columns(3)
-                    m1.metric("Gehrungswinkel je Rohr", f"{zahl(rv['miter_angle'], 1)}°")
+                    if rv["eben"]:
+                        m1.metric("Sägeblatt-Neigung", f"{zahl(rv['miter_angle'], 1)}°",
+                                  help="Je Rohr, gemessen zur Querschnittsebene.")
+                    else:
+                        m1.metric("Schnittform", "Sattel",
+                                  help="Zwei Ebenenstücke mit Knick bei 90° Umfang – "
+                                       "keine einzelne Gehrung, also auch kein "
+                                       "Sägeblattwinkel.")
                     m2.metric("Rohr-Umfang", f"{zahl(rv['circ'], 1)} mm")
                     m3.metric("Abtrag Ferse→Zunge", f"{zahl(rv['h_peak'], 1)} mm")
-                    st.caption("Bei gleichem Ø ist der Schnitt **eben** (reine Gehrung). "
-                               "Beide Rohre werden identisch geschnitten.")
+                    if rv["eben"]:
+                        st.caption("Zwei Rohre stumpf gegeneinander: der Schnitt liegt in "
+                                   "der Winkelhalbierenden und ist **eben** – eine "
+                                   "Gehrung. Beide Rohre werden identisch geschnitten.")
+                    else:
+                        st.caption("Aufgesetztes Rohr gleichen Durchmessers: der Schnitt "
+                                   "ist **kein** ebener Gehrungsschnitt, sondern ein "
+                                   "**Sattel** aus zwei Ebenenstücken, die bei 90° "
+                                   "Umfang aufeinandertreffen. Bei genau 90° Achswinkel "
+                                   "deckt er sich mit der Stutzen-Abwicklung.")
         if "error" not in rv:
+            titel_v = ("Gehrungs-Schablone · %s°" % zahl(rv['miter_angle'], 1)
+                       if rv["eben"] else
+                       "Sattel-Schablone · Achswinkel %d°" % int(ang_v))
             st.pyplot(Visualizer.plot_template_curve(
-                rv['dev_s'], rv['dev_h'], rv['circ'],
-                f"Gehrungs-Schablone · {zahl(rv['miter_angle'], 1)}°"), width="stretch")
+                rv['dev_s'], rv['dev_h'], rv['circ'], titel_v), width="stretch")
             _anreiss_tabelle(pd.DataFrame(rv['stations']), "druck_verschneidung", 260)
+            st.caption(
+                "**Übertragen:** Anreißlinie rundum anzeichnen (Abstand vom Rohrende "
+                "frei, aber mindestens so groß wie der größte Abtrag). Station 0 liegt "
+                "in Richtung der anderen Rohrachse. Bei jedem `s`-Wert `h` von der "
+                "Anreißlinie **Richtung Rohrende** abtragen, Punkte verbinden, "
+                "schneiden – unter der Linie bleibt das Rohr stehen. "
+                "**Richtwert; die Spaltvorgabe der WPS geht vor.**")
     # ---------------------------------------------- Passstück 3D ----------
     if fall == "passstueck":
         st.markdown("##### Passstück 3D – aus zwei vermessenen Anschlusspunkten")
