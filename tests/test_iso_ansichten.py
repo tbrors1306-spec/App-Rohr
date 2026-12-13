@@ -21,7 +21,7 @@ matplotlib.use("Agg")
 import pandas as pd
 
 import streamlit_app as app
-from modules.calculations import PipeCalculator
+from modules.calculations import PipeCalculator, NAHT_KENNUNG
 from modules.utils import Visualizer
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -51,7 +51,7 @@ class TestAnsichten(unittest.TestCase):
     def test_schweissen_zeigt_nahtnummern_und_masse(self):
         """Der Fall, nach dem gefragt wurde."""
         t = self._bild("Schweissen")
-        self.assertTrue(any(x.startswith("GW") for x in t),
+        self.assertTrue(any(x.startswith(NAHT_KENNUNG) for x in t),
                         "keine Nahtnummern in der Schweiss-Ansicht")
         self.assertIn("1800", t, "keine Masse in der Schweiss-Ansicht")
 
@@ -69,10 +69,10 @@ class TestAnsichten(unittest.TestCase):
                 self.assertNotIn("1800", self._bild(modus, masse=False))
 
     def test_nahtnummern_nur_wo_sie_hingehoeren(self):
-        self.assertFalse(any(x.startswith("GW")
+        self.assertFalse(any(x.startswith(NAHT_KENNUNG)
                              for x in self._bild("Aufmass & Saegen")),
                          "Nahtnummern gehoeren nicht auf den Saegezettel")
-        self.assertTrue(any(x.startswith("GW") for x in self._bild("Alles")))
+        self.assertTrue(any(x.startswith(NAHT_KENNUNG) for x in self._bild("Alles")))
 
     def test_ohne_masse_bleiben_die_bauteilnummern_stehen(self):
         """Sonst steht auf dem Blatt nichts mehr, woran man ein Teil

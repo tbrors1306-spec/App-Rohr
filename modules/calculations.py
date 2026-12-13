@@ -4,8 +4,11 @@ import pandas as pd
 from typing import Dict, List, Any
 
 # Kennung vor der Nahtnummer. Steht hier an einer Stelle, weil das von Firma
-# zu Firma anders heisst - frueher "WF", bei uns "GW".
-NAHT_KENNUNG = "GW"
+# zu Firma anders heisst - frueher "WF", dann "GW", bei uns "SN".
+# Dieselbe Kennung wie im Rohrbuch: die Nahtnummer auf der Iso und die
+# Zeile in der Schweissnahtliste muessen gleich heissen, sonst ordnet
+# sie beim Abhaken niemand einander zu.
+NAHT_KENNUNG = "SN"
 
 
 class PipeCalculator:
