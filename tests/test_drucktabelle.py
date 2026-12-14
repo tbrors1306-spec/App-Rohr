@@ -18,7 +18,7 @@ matplotlib.use("Agg")
 
 import pandas as pd
 
-import streamlit_app as app
+from modules import ui_helfer
 
 
 class FakeSt:
@@ -49,7 +49,12 @@ class FakeSt:
 class TestDrucktabelle(unittest.TestCase):
 
     def setUp(self):
-        self.echt = app.st
+        # Die Funktion wohnt in modules/ui_helfer.py, seit die
+        # Geometrie-Werkzeuge in eigene Dateien gezogen sind. Getauscht
+        # werden muss das st IN diesem Modul - ein Austausch in
+        # streamlit_app.py ginge ins Leere, der Test waere gruen und
+        # wuerde nichts mehr pruefen.
+        self.echt = ui_helfer.st
         # 36 Stationen - die groesste Einstellung, die die Werkzeuge anbieten
         self.daten = pd.DataFrame({
             "Nr": list(range(36)),
@@ -59,12 +64,12 @@ class TestDrucktabelle(unittest.TestCase):
         })
 
     def tearDown(self):
-        app.st = self.echt
+        ui_helfer.st = self.echt
 
     def _lauf(self, haken):
-        app.st = FakeSt(haken)
-        app._anreiss_tabelle(self.daten, "druck_test", 260)
-        return app.st
+        ui_helfer.st = FakeSt(haken)
+        ui_helfer._anreiss_tabelle(self.daten, "druck_test", 260)
+        return ui_helfer.st
 
     def test_ohne_haken_bleibt_das_scroll_fenster(self):
         """Auf dem Handy soll die Tabelle kompakt bleiben - Normalfall."""
@@ -123,13 +128,15 @@ class TestDrucktabelle(unittest.TestCase):
         """Stutzen, Stutzen schraeg, Rohr-Verschneidung und Knickstoss geben
         Stationen aus. Kommt ein weiteres Werkzeug dazu, faellt hier auf,
         wenn es vergessen wurde."""
-        import io
-        from pathlib import Path
+        from quelltexte import ui_quelltext
         schluessel = ('"druck_stutzen"', '"druck_stutzen_schraeg"',
                       '"druck_verschneidung"', '"druck_knickstoss"')
-        quelle = io.open(Path(app.__file__), encoding="utf-8").read()
-        self.assertEqual(quelle.count("_anreiss_tabelle("), len(schluessel) + 1,
-                         "erwartet: Definition + ein Aufruf je Werkzeug")
+        quelle = ui_quelltext()
+        # Definition plus ein Aufruf je Werkzeug. Die Importzeilen in
+        # modules/geo/ zaehlen nicht mit - dort steht der Name ohne Klammer.
+        self.assertEqual(quelle.count("_anreiss_tabelle("),
+                         len(schluessel) + 1,
+                         "erwartet: Definition und ein Aufruf je Werkzeug")
         for s in schluessel:
             self.assertIn(s, quelle)
 

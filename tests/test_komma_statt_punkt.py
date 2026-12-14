@@ -20,9 +20,15 @@ from pathlib import Path
 from modules.calculations import zahl
 
 WURZEL = Path(__file__).resolve().parent.parent
-QUELLEN = ("streamlit_app.py", "modules/calculations.py", "modules/utils.py",
-           "modules/help_texts.py", "modules/optimization.py",
-           "modules/database.py")
+from quelltexte import ui_dateien
+
+# Die Oberflaeche (streamlit_app.py, modules/geo/, ui_helfer) plus die
+# Module, die selbst Text fuer den Schirm bauen.
+QUELLEN = tuple(str(d.relative_to(WURZEL)).replace("\\", "/")
+                for d in ui_dateien()) + (
+    "modules/calculations.py", "modules/utils.py",
+    "modules/help_texts.py", "modules/optimization.py",
+    "modules/database.py")
 
 
 class TestZahl(unittest.TestCase):

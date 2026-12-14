@@ -22,13 +22,15 @@ import re
 import unittest
 from pathlib import Path
 
-WURZEL = Path(__file__).resolve().parent.parent
+from quelltexte import WURZEL, ui_quelltext
+
 APP = WURZEL / "streamlit_app.py"
 
 
 def _quelltext():
-    with io.open(APP, encoding="utf-8", newline="") as f:
-        return f.read()
+    """Die ganze Oberflaeche - die Saege-Knoepfe sitzen inzwischen in
+    modules/geo/, nicht mehr in streamlit_app.py."""
+    return ui_quelltext()
 
 
 class TestNurUeberDenHelfer(unittest.TestCase):

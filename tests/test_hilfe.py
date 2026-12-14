@@ -15,13 +15,15 @@ from pathlib import Path
 
 from modules.help_texts import HELP
 
-APP = Path(__file__).resolve().parent.parent / "streamlit_app.py"
+from quelltexte import ui_quelltext
 
 
 def _gerufene_schluessel():
-    quelle = io.open(APP, encoding="utf-8").read()
+    # Ueber die ganze Oberflaeche, nicht nur streamlit_app.py: die
+    # Geometrie-Werkzeuge rufen ihre Hilfe aus modules/geo/ heraus.
     # Ziffern muessen mit rein - sonst rutschen "geo_2d" und "geo_3d" durch.
-    return set(re.findall(r'render_tool_help\("([a-z0-9_]+)"', quelle))
+    return set(re.findall(r'render_tool_help\("([a-z0-9_]+)"',
+                          ui_quelltext()))
 
 
 class TestHilfe(unittest.TestCase):

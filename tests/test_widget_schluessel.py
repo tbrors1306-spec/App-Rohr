@@ -15,7 +15,7 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-APP = Path(__file__).resolve().parent.parent / "streamlit_app.py"
+from quelltexte import ui_quelltext
 
 # Schluessel, die absichtlich mehrfach vorkommen duerfen - mit Begruendung.
 ERLAUBT = {
@@ -27,7 +27,7 @@ ERLAUBT = {
 class TestWidgetSchluessel(unittest.TestCase):
 
     def test_kein_schluessel_doppelt(self):
-        quelle = io.open(APP, encoding="utf-8").read()
+        quelle = ui_quelltext()
         # f-Strings wie key=f"sp_ed_{nonce}" sind absichtlich variabel
         schluessel = [k for k in re.findall(r'key="([a-zA-Z0-9_]+)"', quelle)]
         doppelt = {k: n for k, n in Counter(schluessel).items()

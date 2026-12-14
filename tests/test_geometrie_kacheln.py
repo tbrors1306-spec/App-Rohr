@@ -6,13 +6,14 @@ etwas nicht stimmte. Beim Gitter haengen drei Dinge lose zusammen:
 
   1. der Eintrag in GEO_FAELLE,
   2. das Strichbild in `modules/piktogramme`,
-  3. der Rechner-Block `if fall == "..."` in `streamlit_app`.
+  3. der Rechner in `modules/geo/` und sein Eintrag in WERKZEUGE.
 
 Faellt eins davon aus dem Tritt, sieht man auf dem Bildschirm eine Kachel,
 die beim Antippen eine **leere Seite** zeigt - und zwar nur bei genau dem
 einen Fall, den man gerade nicht ausprobiert. Darum werden die drei hier
 gegeneinander geprueft, nicht einzeln.
 """
+import inspect
 import io
 import json
 import re
@@ -25,6 +26,8 @@ matplotlib.use("Agg")
 import pandas as pd
 
 import streamlit_app as app
+from modules.geo import WERKZEUGE
+from modules.ui_helfer import MASS_TOLERANZ, _glatt
 from modules.calculations import PipeCalculator
 from modules.piktogramme import kachel_png
 
@@ -40,7 +43,12 @@ def _kacheln():
 
 
 def _rechner_schluessel():
-    return set(re.findall(r'if fall == "([a-z0-9_]+)":', QUELLE))
+    """Frueher musste das aus dem Quelltext gefischt werden: die Rechner
+    waren fuenfzehn "if fall == ..." in einer einzigen Funktion, und ein
+    Test konnte nur nach dem Text suchen. Jetzt gibt es ein richtiges
+    Verzeichnis - das laesst sich direkt fragen, und es kann nicht mehr
+    daran scheitern, dass jemand die Schreibweise aendert."""
+    return set(WERKZEUGE)
 
 
 class TestKachelgitter(unittest.TestCase):
@@ -84,15 +92,49 @@ class TestKachelgitter(unittest.TestCase):
                                 "ein Fragezeichen" % (k, bild))
 
     def test_jede_kachel_hat_eine_hilfe(self):
-        """Jeder Rechner-Block ruft `render_tool_help`. Dass der Schluessel
+        """Jeder Rechner ruft `render_tool_help`. Dass der Schluessel
         existiert, prueft test_hilfe - hier geht es darum, dass ueberhaupt
-        einer gerufen wird."""
+        einer gerufen wird.
+
+        Frueher wurde dafuer der Quelltext an den Stellen 'if fall == ...'
+        zerschnitten. Das ging nur, solange alles in einer Funktion stand,
+        und haette bei jeder Umformatierung reissen koennen. Jetzt wird die
+        Funktion selbst gelesen - sauberer und genauer.
+        """
         for k, *_ in _kacheln():
-            block = QUELLE.split('if fall == "%s":' % k, 1)[1]
-            # Bis zum naechsten Block schauen, nicht weiter.
-            block = re.split(r'\n    if fall == "', block, maxsplit=1)[0]
-            self.assertIn("render_tool_help(", block,
+            quelle = inspect.getsource(WERKZEUGE[k])
+            self.assertIn("render_tool_help(", quelle,
                           "%s: ruft keine Hilfe auf" % k)
+
+    def test_jeder_rechner_ist_eine_eigene_funktion(self):
+        """Kein Rechner darf heimlich wieder in einen anderen wandern.
+
+        Der Sinn der Aufteilung ist, dass man seinen Fall in einer Datei
+        findet, ohne an fremden Rechnern vorbeizuscrollen. Zwei Rechner in
+        einer Funktion waeren der erste Schritt zurueck.
+        """
+        gesehen = {}
+        for k in _kacheln():
+            f = WERKZEUGE[k[0]]
+            self.assertEqual(f.__name__, k[0],
+                             "%s heisst in der Datei anders: %s"
+                             % (k[0], f.__name__))
+            voll = "%s.%s" % (f.__module__, f.__name__)
+            self.assertNotIn(voll, gesehen,
+                             "%s und %s sind dieselbe Funktion"
+                             % (k[0], gesehen.get(voll)))
+            gesehen[voll] = k[0]
+
+    def test_die_hauptfunktion_rechnet_nicht_mehr_selbst(self):
+        """render_geometry_tools verteilt nur noch - 813 Zeilen waren es."""
+        quelle = inspect.getsource(app.render_geometry_tools)
+        zeilen = len(quelle.splitlines())
+        self.assertLess(zeilen, 40,
+                        "die Verteilerfunktion waechst wieder zu: %d Zeilen"
+                        % zeilen)
+        self.assertNotIn('if fall == "', quelle,
+                         "hier steht wieder ein Rechner statt eines "
+                         "Eintrags in WERKZEUGE")
 
 
 class TestNeueRechnungen(unittest.TestCase):
@@ -208,22 +250,22 @@ class TestRundungsreste(unittest.TestCase):
     def test_passstueck_das_genau_aufgeht_meldet_keinen_fehler(self):
         sp = self.calc.calculate_spool_3d(500, 500, 0, 45)
         self.assertLess(
-            abs(sp["run_vs_dx"]), app.MASS_TOLERANZ,
+            abs(sp["run_vs_dx"]), MASS_TOLERANZ,
             "sollte als 'geht auf' durchgehen, ist aber %r" % sp["run_vs_dx"])
         self.assertEqual(
-            app._glatt(sp["run_vs_dx"]), 0.0,
+            _glatt(sp["run_vs_dx"]), 0.0,
             "wird als %r angezeigt - '-0.0 mm' sieht nach Fehler aus"
-            % app._glatt(sp["run_vs_dx"]))
+            % _glatt(sp["run_vs_dx"]))
 
     def test_echter_platzmangel_wird_weiter_gemeldet(self):
         """Die Toleranz darf den echten Fall nicht verschlucken."""
         sp = self.calc.calculate_spool_3d(300, 500, 0, 45)
         self.assertLess(
-            sp["run_vs_dx"], -app.MASS_TOLERANZ,
+            sp["run_vs_dx"], -MASS_TOLERANZ,
             "500 mm Versatz brauchen 500 mm Laenge, da sind nur 300 - "
             "das muss eine Warnung geben (ist: %r)" % sp["run_vs_dx"])
 
     def test_toleranz_bleibt_unter_dem_messbaren(self):
         """0,05 mm misst am Rohr niemand. Waere die Toleranz grob,
         wuerde sie echte Fehlmasse verschlucken."""
-        self.assertTrue(0 < app.MASS_TOLERANZ <= 0.1)
+        self.assertTrue(0 < MASS_TOLERANZ <= 0.1)
