@@ -1525,21 +1525,6 @@ def _fmt_len(mm, digits=2):
     return f"{mm:.{digits}f} mm"
 
 
-
-
-def _pdf_button(title, inputs, results, note="", key=None):
-    """Einheitlicher 'als PDF'-Download für einen Rechner."""
-    try:
-        data = Exporter.to_pdf_report(title, inputs, results, note)
-    except Exception:
-        data = b""
-    if not data:
-        return
-    fname = f"{title.replace(' ', '_').replace('/', '-')}_{datetime.now():%Y%m%d}.pdf"
-    st.download_button("📄 als PDF", data, fname, mime="application/pdf",
-                       key=key or f"pdf_{title}")
-
-
 def render_field_calc(calc: PipeCalculator, df: pd.DataFrame):
     st.markdown('<div class="machine-header-geo">🧮 FELD-RECHNER</div>', unsafe_allow_html=True)
     t_tri, t_circ = st.tabs(["📐 Trigonometrie", "⭕ Kreisteiler"])

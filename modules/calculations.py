@@ -1,7 +1,6 @@
 import math
-import re
 import pandas as pd
-from typing import Dict, List, Any
+from typing import Dict, Any
 
 def zahl(wert, stellen=1, einheit=""):
     """Eine Zahl so schreiben, wie sie auf dem Zettel steht: mit Komma.
@@ -1532,40 +1531,6 @@ class PipeCalculator:
                 "el_start": float(el_start), "dir_start": dir_start,
                 "total_axis": total, "mto": mto, "cut_rows": cut_rows,
                 "warnings": warnings}
-
-class MaterialManager:
-    @staticmethod
-    def parse_dn(dim_str: str) -> int:
-        if not dim_str: return 0
-        try:
-            match = re.search(r'\d+', str(dim_str))
-            if match: return int(match.group())
-            return 0
-        except (KeyError, IndexError, ValueError): return 0
-    @staticmethod
-    def generate_mto(df_log: pd.DataFrame) -> pd.DataFrame:
-        if df_log.empty: return pd.DataFrame()
-        df = df_log.copy()
-        df['dn_clean'] = df['dimension'].apply(MaterialManager.parse_dn)
-        linear_items = ['Rohrstoß', 'Passstück', 'Rohr']
-        df_linear = df[df['bauteil'].isin(linear_items)].copy()
-        if not df_linear.empty:
-            df_linear['menge'] = pd.to_numeric(df_linear['laenge'], errors='coerce').fillna(0) / 1000.0
-            mto_linear = df_linear.groupby(['dn_clean', 'bauteil'])['menge'].sum().reset_index()
-            mto_linear['Einheit'] = 'm'
-        else:
-            mto_linear = pd.DataFrame(columns=['dn_clean', 'bauteil', 'menge', 'Einheit'])
-        df_count = df[~df['bauteil'].isin(linear_items)].copy()
-        if not df_count.empty:
-            mto_count = df_count.groupby(['dn_clean', 'bauteil']).size().reset_index(name='menge')
-            mto_count['Einheit'] = 'Stk'
-        else:
-            mto_count = pd.DataFrame(columns=['dn_clean', 'bauteil', 'menge', 'Einheit'])
-        mto_final = pd.concat([mto_linear, mto_count], ignore_index=True)
-        mto_final['Dimension'] = mto_final['dn_clean'].apply(lambda x: f"DN {x}")
-        mto_final = mto_final.rename(columns={'bauteil': 'Beschreibung', 'menge': 'Menge'})
-        mto_final = mto_final[['Dimension', 'Beschreibung', 'Menge', 'Einheit']].sort_values(['Dimension', 'Beschreibung'])
-        return mto_final
 
 class HandbookCalculator:
     BOLT_DATA = {"M12": [19, 85, 55], "M16": [24, 210, 135], "M20": [30, 410, 265], "M24": [36, 710, 460], "M27": [41, 1050, 680], "M30": [46, 1420, 920], "M33": [50, 1930, 1250], "M36": [55, 2480, 1600], "M39": [60, 3200, 2080], "M45": [70, 5000, 3250], "M52": [80, 7700, 5000]}

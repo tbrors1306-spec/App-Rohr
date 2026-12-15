@@ -38,7 +38,6 @@ WASSER = "#7dd3fc"
 HILF = "#94a3b8"
 
 _BREITE = 0.135            # Rohrdurchmesser in Achsen-Einheiten
-_KONTUR = 1.7              # Konturstaerke in Punkt
 
 
 def _fillet(punkte, r, n=16):

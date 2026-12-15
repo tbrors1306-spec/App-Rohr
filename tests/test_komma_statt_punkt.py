@@ -27,8 +27,7 @@ from quelltexte import ui_dateien
 QUELLEN = tuple(str(d.relative_to(WURZEL)).replace("\\", "/")
                 for d in ui_dateien()) + (
     "modules/calculations.py", "modules/utils.py",
-    "modules/help_texts.py", "modules/optimization.py",
-    "modules/database.py")
+    "modules/help_texts.py", "modules/optimization.py")
 
 
 class TestZahl(unittest.TestCase):

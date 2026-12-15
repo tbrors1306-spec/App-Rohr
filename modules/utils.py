@@ -4,18 +4,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 from io import BytesIO
-from datetime import datetime
 
 from modules.calculations import zahl
 
 # Optional Imports
-try:
-    from fpdf import FPDF
-    PDF_AVAILABLE = True
-except (ImportError, ModuleNotFoundError):
-    PDF_AVAILABLE = False
-    class FPDF: pass # Dummy
-
 try:
     import plotly.graph_objects as go
     PLOTLY_AVAILABLE = True
@@ -294,21 +286,7 @@ class Visualizer:
         ax.legend(loc='upper left', fontsize='small')
         plt.close(fig)
         return fig
-    @staticmethod
-    def plot_rotation_gauge(roll: float, set_val: float, rotation_angle: float):
-        fig, ax = plt.subplots(figsize=(3, 3), subplot_kw={'projection': 'polar'})
-        theta = math.radians(rotation_angle)
-        ax.arrow(0, 0, theta, 0.9, head_width=0.1, head_length=0.1, fc='#ef4444', ec='#ef4444', length_includes_head=True)
-        ax.set_theta_zero_location("N") 
-        ax.set_theta_direction(-1)      
-        ax.set_rticks([])               
-        ax.set_rlim(0, 1)
-        ax.grid(True, alpha=0.3)
-        ax.set_title(f"Verdrehung: {zahl(rotation_angle, 1)}°", va='bottom', fontsize=10, fontweight='bold')
-        ax.text(math.radians(90), 1.2, "R", ha='center', fontweight='bold')
-        ax.text(math.radians(270), 1.2, "L", ha='center', fontweight='bold')
-        plt.close(fig)
-        return fig
+
     @staticmethod
     def plot_segment_bend(radius: float, od: float, num_segments: int,
                           total_angle: float):
@@ -2393,15 +2371,6 @@ class Visualizer:
 
 
 class Exporter:
-    @staticmethod
-    def clean_text_for_pdf(text: str) -> str:
-        if not isinstance(text, str): return str(text)
-        replacements = {
-            "€": "EUR", "–": "-", "—": "-", "„": '"', "“": '"', "”": '"', "’": "'", "‘": "'"
-        }
-        for k, v in replacements.items():
-            text = text.replace(k, v)
-        return text
 
     @staticmethod
     def to_excel(df):
@@ -2410,42 +2379,3 @@ class Exporter:
         with pd.ExcelWriter(output, engine='openpyxl') as writer:
             export_df.to_excel(writer, index=False, sheet_name='Daten')
         return output.getvalue()
-
-    @staticmethod
-    def to_pdf_report(title: str, inputs: dict, results: dict, note: str = "") -> bytes:
-        """Generischer Ergebnis-Ausdruck fuer einen Rechner: Titel, Eingabe- und
-        Ergebnistabelle, Hinweis, Datum. Gibt leere Bytes zurueck, wenn fpdf fehlt."""
-        if not PDF_AVAILABLE:
-            return b""
-        C = Exporter.clean_text_for_pdf
-        pdf = FPDF(orientation='P', unit='mm', format='A4')
-        pdf.add_page()
-        pdf.set_font("Arial", 'B', 15)
-        pdf.cell(0, 10, C(title), 0, 1, 'L')
-        pdf.set_font("Arial", 'I', 9)
-        pdf.cell(0, 6, C(f"PipeCraft - erstellt {datetime.now().strftime('%d.%m.%Y %H:%M')}"), 0, 1, 'L')
-        pdf.ln(4)
-
-        def table(head, data):
-            pdf.set_font("Arial", 'B', 11)
-            pdf.set_fill_color(225, 232, 240)
-            pdf.cell(0, 8, C(head), 1, 1, 'L', fill=True)
-            pdf.set_font("Arial", '', 10)
-            for k, v in data.items():
-                pdf.cell(75, 7, C(str(k)), 1)
-                pdf.cell(0, 7, C(str(v)), 1, 1)
-            pdf.ln(4)
-
-        if inputs:
-            table("Eingaben", inputs)
-        if results:
-            table("Ergebnis", results)
-        if note:
-            pdf.set_font("Arial", 'I', 9)
-            pdf.multi_cell(0, 5, C(note))
-        pdf.ln(6)
-        pdf.set_font("Arial", '', 8)
-        pdf.multi_cell(0, 5, C("Richtwerte - verbindlich sind die freigegebene WPS, "
-                               "die einschlaegige Norm und die Projektspezifikation."))
-        out = pdf.output(dest='S')
-        return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode('latin-1')
