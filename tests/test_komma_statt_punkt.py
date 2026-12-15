@@ -84,7 +84,11 @@ class TestKeinPunktMehrImQuelltext(unittest.TestCase):
         Punkt ja erst, um ihn danach zu ersetzen.
     """
 
-    FSTRING = re.compile(r"\{[^{}]+?:\.[1-9]f\}")
+    # Zwei Formen: die gewoehnliche {x:.1f} und die geschachtelte
+    # {x:.{stellen}f}, bei der die Stellenzahl selbst in Klammern steht.
+    # Die zweite fehlte - und genau so ist _fmt_len durchgerutscht und hat
+    # jahrelang "168.30 mm" geschrieben.
+    FSTRING = re.compile(r"\{[^{}]+?:\.(?:[1-9]|\{[^{}]+?\})f\}")
     PROZENT = re.compile(r"%\.[1-9]f")
 
     @staticmethod

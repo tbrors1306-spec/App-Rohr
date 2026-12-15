@@ -1405,7 +1405,14 @@ def render_tab_handbook(calc: PipeCalculator, dn: int, pn: str):
                 st.markdown("##### 🔘 Dichtung (Check)")
                 d_innen = od - (2*wt_input) 
                 d_aussen = lk - (int(bolt.replace("M","")) * 1.5)
-                st.info(f"ID: ~{zahl(d_innen, 0)} mm | AD: ~{zahl(d_aussen, 0)} mm | 2.0mm")
+                # Hier stand frueher am Ende ein blankes "2.0mm" ohne Bezug -
+                # ein Rest, der auf dem Schirm aussah wie ein drittes Mass.
+                # Gemeint war die uebliche Dichtungsdicke; die stellt man
+                # weiter unten selbst ein.
+                st.info(f"Innen-Ø ≈ {zahl(d_innen, 0)} mm · "
+                        f"Außen-Ø ≈ {zahl(d_aussen, 0)} mm")
+                st.caption("Richtwerte für eine Flachdichtung – Dicke stellst "
+                           "du unten bei den Schrauben ein.")
 
         st.divider()
     
@@ -1422,7 +1429,8 @@ def render_tab_handbook(calc: PipeCalculator, dn: int, pn: str):
                                          "An = Stiftschraube/Stud mit 2 Muttern (Prozess/ASME).")
                 use_washers = st.checkbox("2x U-Scheibe", value=False)
                 is_lubed = st.toggle("Geschmiert (MoS2)", value=True)
-                gasket_thk = st.number_input("Dichtung", value=2.0, step=0.5)
+                gasket_thk = st.number_input("Dichtungsdicke (mm)", value=2.0,
+                                             min_value=0.0, step=0.5)
 
             with cb_col2:
                 bolt_info = HandbookCalculator.BOLT_DATA.get(bolt, [0, 0, 0])
@@ -1517,12 +1525,20 @@ def render_tab_handbook(calc: PipeCalculator, dn: int, pn: str):
 
 
 def _fmt_len(mm, digits=2):
-    """Längenwert je nach globaler Anzeige-Einheit (mm oder Zoll) formatieren."""
+    """Längenwert je nach globaler Anzeige-Einheit (mm oder Zoll).
+
+    Schrieb bis zuletzt "168.30 mm" mit Punkt - direkt neben einem Wert,
+    den dieselbe Zeile mit Komma ausgibt. Der Waechter gegen Punktzahlen
+    hatte es nicht gesehen: er suchte nur nach der gewoehnlichen Form mit
+    fester Stellenzahl im Format. Hier stand die Stellenzahl in einer
+    eigenen geschweiften Klammer, und daran ist das Muster
+    vorbeigelaufen. Im Test ist es jetzt erweitert.
+    """
     if not isinstance(mm, (int, float)):
         return mm
     if st.session_state.get("global_unit") == "Zoll":
-        return f'{mm / 25.4:.{max(digits, 3)}f}"'
-    return f"{mm:.{digits}f} mm"
+        return zahl(mm / 25.4, max(digits, 3)) + '"'
+    return zahl(mm, digits, "mm")
 
 
 def render_field_calc(calc: PipeCalculator, df: pd.DataFrame):
