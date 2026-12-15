@@ -41,14 +41,24 @@ def bogen(calc: PipeCalculator, df: pd.DataFrame):
     with c_out:
         with st.container(border=True):
             st.markdown(f"**Ergebnis — DN {dn_bend} / {zahl(angle_bend, 1)}°**")
-            st.metric("Vorbau (Z-Maß)", f"{zahl(bend_res['vorbau'], 1)} mm",
-                      help="Achsmaß Rohrende → Achsen-Schnittpunkt = Fitting-Abzug pro Seite.")
-            st.divider()
-            st.caption("Abwicklungslängen über den Bogen")
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Rücken (außen)", f"{zahl(bend_res['bogen_aussen'], 1)} mm")
-            m2.metric("Mitte (Achse)", f"{zahl(bend_res['bogen_mitte'], 1)} mm")
-            m3.metric("Bauch (innen)", f"{zahl(bend_res['bogen_innen'], 1)} mm")
+            if "error" in bend_res:
+                st.warning(bend_res["error"])
+                if angle_bend >= 180.0:
+                    st.metric("Mittenmaß (2 × Radius)",
+                              f"{zahl(2.0 * float(row_b['Radius_BA3']), 1)} mm",
+                              help="Abstand der beiden parallelen Rohrachsen "
+                                   "beim U-Bogen.")
+            else:
+                st.metric("Vorbau (Z-Maß)", f"{zahl(bend_res['vorbau'], 1)} mm",
+                          help="Achsmaß Rohrende → Achsen-Schnittpunkt = Fitting-Abzug pro Seite.")
+                if bend_res.get("warnung"):
+                    st.warning(bend_res["warnung"])
+                st.divider()
+                st.caption("Abwicklungslängen über den Bogen")
+                m1, m2, m3 = st.columns(3)
+                m1.metric("Rücken (außen)", f"{zahl(bend_res['bogen_aussen'], 1)} mm")
+                m2.metric("Mitte (Achse)", f"{zahl(bend_res['bogen_mitte'], 1)} mm")
+                m3.metric("Bauch (innen)", f"{zahl(bend_res['bogen_innen'], 1)} mm")
 
     st.caption(
         "ℹ️ **Vorbau** = Abzug pro Seite bei der Sägelängen-Berechnung.  "
@@ -232,6 +242,8 @@ def knickstoss(calc: PipeCalculator, df: pd.DataFrame):
                     f"**{zahl(rk['halb'], 1)} mm länger**, am Bauch "
                     f"**{zahl(rk['halb'], 1)} mm kürzer**. Rücken ist die "
                     "Seite, zu der der Knick hin *aufmacht*.")
+                if rk.get("warnung"):
+                    st.warning(rk["warnung"])
             with st.container(border=True):
                 st.markdown("**Was der Knick bringt**")
                 v1, v2 = st.columns(2)

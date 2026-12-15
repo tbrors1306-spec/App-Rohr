@@ -68,11 +68,44 @@ class PipeCalculator:
         return 0.0
         
     def calculate_bend_details(self, dn: int, angle: float) -> Dict[str, float]:
+        """Vorbau und Abwicklung eines Bogens.
+
+        Der Vorbau ist der Weg von der Schnittkante bis dahin, wo sich die
+        beiden Rohrachsen treffen: r * tan(Winkel/2).
+
+        Bei 180 Grad treffen sie sich nie - die Achsen laufen parallel.
+        Die Formel kennt das nicht und liefert trotzdem eine Zahl, weil
+        tan(90 Grad) im Rechner nicht unendlich wird, sondern rund
+        1,6 * 10^16. Die App hat daraus bei DN 100 einen Vorbau von
+        2.482.348.381.685.696.000,0 mm gemacht und ihn hingeschrieben wie
+        ein Mass. Darum hier eine Grenze: lieber eine klare Auskunft als
+        eine Zahl, die aussieht wie eine Antwort.
+        """
+        a = float(angle)
+        if not 0.0 < a < 180.0:
+            return {"error": "Bogenwinkel zwischen 0 und 180 Grad. Bei genau "
+                             "180 Grad (U-Bogen) laufen die Achsen parallel - "
+                             "dort gibt es keinen Vorbau, sondern das "
+                             "Mittenmass 2 x Radius."}
         row = self.get_row(dn)
         r = float(row['Radius_BA3'])
         da = float(row['D_Aussen'])
-        rad = math.radians(angle)
-        return {"vorbau": r * math.tan(rad / 2), "bogen_aussen": (r + da/2) * rad, "bogen_mitte": r * rad, "bogen_innen": (r - da/2) * rad}
+        rad = math.radians(a)
+        vorbau = r * math.tan(rad / 2)
+        out = {"vorbau": vorbau,
+               "bogen_aussen": (r + da / 2) * rad,
+               "bogen_mitte": r * rad,
+               "bogen_innen": (r - da / 2) * rad}
+        if vorbau > 5.0 * r:
+            # Ab rund 159 Grad. Gerechnet stimmt es, gebaut wird so nichts.
+            # Die Warnung gehoert hierher und nicht in die Oberflaeche: so
+            # bekommt sie jeder, der rechnet, und ein Test kommt daran.
+            out["warnung"] = ("Der Vorbau ist das %s-fache des Bogenradius "
+                              "(%s mm). Gerechnet stimmt das, aber als "
+                              "Formteil gibt es so einen Bogen nicht - pruef "
+                              "den Winkel."
+                              % (zahl(vorbau / r, 0), zahl(vorbau, 0)))
+        return out
         
     def calculate_branch_development(self, dn_haupt: int, dn_stutzen: int,
                                     num_stations: int = 24,
@@ -264,15 +297,41 @@ class PipeCalculator:
         return out
 
     def calculate_2d_offset(self, dn: int, offset: float, angle: float) -> Dict[str, float]:
+        """Etage aus zwei Boegen, Winkel vorgegeben.
+
+        Die Schwester calculate_2d_offset_fixed prueft ihre Eingaben seit
+        jeher; hier fehlte das. Ein negativer Versprung lieferte lauter
+        negative Masse, und eine Saegelaenge unter null stand da wie ein
+        Mass - beides ohne ein Wort.
+        """
+        if offset <= 0:
+            return {"error": "Versprung muss groesser als 0 sein."}
+        if not 0.0 < angle < 90.000001:
+            return {"error": "Fittingwinkel zwischen 0 und 90 Grad."}
         row = self.get_row(dn)
         r = float(row['Radius_BA3'])
         rad = math.radians(angle)
-        try:
-            hypotenuse = offset / math.sin(rad)
-            run = offset / math.tan(rad)
-        except ZeroDivisionError: return {"error": "Winkel 0"}
+        hypotenuse = offset / math.sin(rad)
+        run = offset / math.tan(rad)
         z_mass = r * math.tan(rad / 2)
-        return {"hypotenuse": hypotenuse, "run": run, "z_mass_single": z_mass, "cut_length": hypotenuse - (2*z_mass), "offset": offset, "angle": angle}
+        cut = hypotenuse - 2 * z_mass
+        out = {"hypotenuse": hypotenuse, "run": run, "z_mass_single": z_mass,
+               "cut_length": cut, "offset": offset, "angle": angle}
+        if cut <= 0:
+            out["warnung"] = ("Die beiden Boegen stossen zusammen - bei "
+                              "diesem Versprung und Winkel bleibt kein Rohr "
+                              "dazwischen. Flacheren Winkel waehlen oder "
+                              "groesseren Versprung.")
+        elif hypotenuse > 10.0 * offset:
+            # Unter rund 5,7 Grad wird die Etage zehnmal so lang wie der
+            # Versprung hoch ist. Gerechnet stimmt das, nur liegt dafuer kein
+            # Formteil im Regal und selten so viel Platz in der Trasse.
+            out["warnung"] = ("Bei %s Grad wird die Etage %s mal so lang wie "
+                              "der Versprung hoch ist (%s mm fuer %s mm). "
+                              "Pruef den Winkel."
+                              % (zahl(angle, 1), zahl(hypotenuse / offset, 0),
+                                 zahl(hypotenuse, 0), zahl(offset, 0)))
+        return out
         
     # Standardwinkel, die als Formteil im Regal liegen. Wird ein Winkel
     # gerechnet, der knapp daneben liegt, ist der Hinweis darauf mehr wert
@@ -504,7 +563,17 @@ class PipeCalculator:
                              "liegen (ueblich sind 1\u00b0 bis 5\u00b0)."}
         t = math.tan(math.radians(g))
         knick = 2.0 * g
+        # Ab 45 Grad Knick biegt die Stange staerker ab, als sie lang ist -
+        # "Versatz auf Stangenlaenge" sagt dann nichts mehr aus. Gedeckelt
+        # wird nicht: die Zahl bleibt richtig, sie bekommt nur ein Wort dazu.
         versatz = float(stange_mm) * math.tan(math.radians(knick))
+        warnung = None
+        if knick >= 45.0:
+            warnung = ("Bei %s Grad Knick an der Naht ist das kein flacher "
+                       "Richtungswechsel mehr - der Versatz auf die Stange "
+                       "wird groesser als die Stange lang ist. Fuer so einen "
+                       "Winkel nimmt man einen Bogen oder einen Segmentbogen."
+                       % zahl(knick, 1))
         n = max(8, int(num_stations))
 
         dev_s, dev_h, stations = [], [], []
@@ -531,6 +600,7 @@ class PipeCalculator:
             "stoesse_90": math.ceil(90.0 / knick) if knick > 0 else 0,
             "num_stations": n, "dev_s": dev_s, "dev_h": dev_h,
             "stations": stations,
+            **({"warnung": warnung} if warnung else {}),
         }
 
     @staticmethod

@@ -28,7 +28,8 @@ def etage_2bogen(calc: PipeCalculator, df: pd.DataFrame):
         with st.container(border=True):
             with st.form(key="geo_2d_form"):
                 dn = st.selectbox("Nennweite", df['DN'], index=5, key="2d_dn")
-                offset = st.number_input("Versprung (H) [mm]", value=500.0, step=10.0, key="2d_off")
+                offset = st.number_input("Versprung (H) [mm]", value=500.0,
+                                         min_value=1.0, step=10.0, key="2d_off")
                 angle = st.number_input("Fittings (°)", value=45.0, min_value=0.1, max_value=90.0, step=0.5, key="2d_ang")
                 submit_2d = st.form_submit_button("Berechnen 🚀", type="primary", width="stretch")
 
@@ -46,8 +47,15 @@ def etage_2bogen(calc: PipeCalculator, df: pd.DataFrame):
                 m1.metric("Sägelänge", f"{zahl(res['cut_length'], 1)} mm")
                 m2.metric("Etagenlänge", f"{zahl(res['hypotenuse'], 1)} mm")
                 st.info(f"Benötigter Platz (Länge): {zahl(res['run'], 1)} mm")
+                if res.get("warnung"):
+                    st.error("\u26a0\ufe0f " + res["warnung"])
 
-                if st.button("➡️ An Säge (2D)", key="btn_2d_saw"):
+                # Eine Saegelaenge unter null gibt es nicht - der Knopf wuerde
+                # sie an die Saege schicken, als waere sie ein Mass.
+                if res["cut_length"] <= 0:
+                    st.caption("Kein Rohrstück zwischen den Bögen – nichts zu "
+                               "sägen.")
+                elif st.button("➡️ An Säge (2D)", key="btn_2d_saw"):
                     _an_saege(res['cut_length'])
 
 
